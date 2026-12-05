@@ -27,6 +27,10 @@ export interface HealthData {
 
 /** Last successful snapshot on this server instance, used if the worker is down. */
 let lastGood: HealthData | null = null;
+let lastGoodAt = 0;
+
+/** Matches the 120s upstream revalidation window. */
+const FRESH_MS = 120_000;
 
 function isHealthData(value: unknown): value is HealthData {
   if (!value || typeof value !== "object") return false;
@@ -45,16 +49,21 @@ function isHealthData(value: unknown): value is HealthData {
  * failure it serves the last good snapshot (or null so the client can retry).
  */
 export async function getHealth(): Promise<HealthData | null> {
+  // A fresh in-process snapshot is free: no render or API call should wait on
+  // the worker when we already answered this question seconds ago.
+  if (lastGood && Date.now() - lastGoodAt < FRESH_MS) return lastGood;
+
   try {
     const res = await fetch(HEALTH_ENDPOINT, {
       headers: { Accept: "application/json" },
       next: { revalidate: 120 },
-      signal: AbortSignal.timeout(8000),
+      signal: AbortSignal.timeout(5000),
     });
     if (!res.ok) throw new Error(`health -> HTTP ${res.status}`);
     const json: unknown = await res.json();
     if (!isHealthData(json)) throw new Error("health -> unexpected payload");
     lastGood = json;
+    lastGoodAt = Date.now();
     return json;
   } catch {
     return lastGood;

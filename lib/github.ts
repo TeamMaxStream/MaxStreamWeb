@@ -64,9 +64,11 @@ function headers() {
 }
 
 async function getJson<T>(path: string): Promise<T> {
+  // Cacheable so the home page can be prerendered/ISR'd: a visitor never waits
+  // on the GitHub API, and the data cache serves the same lookup to everyone.
   const res = await fetch(`${GITHUB_API}${path}`, {
     headers: headers(),
-    cache: "no-store",
+    next: { revalidate: CACHE_SECONDS },
     signal: AbortSignal.timeout(8000),
   });
   if (!res.ok) throw new Error(`GitHub ${path || "/"} -> HTTP ${res.status}`);

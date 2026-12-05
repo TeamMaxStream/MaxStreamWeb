@@ -10,14 +10,45 @@ import {
   CheckCircle2,
   XCircle,
   Search,
-  Sun,
-  Moon,
+  Gauge,
+  Terminal,
 } from "lucide-react";
 import Link from "next/link";
-import { useTheme } from "@/components/theme-provider";
+import ThemeToggle from "@/components/theme-toggle";
+import TiltCard from "@/components/tilt-card";
 import type { HealthData, HealthProvider } from "@/lib/health";
 
 const REFRESH_SECONDS = 300;
+
+function formatClock(initial: string | undefined) {
+  if (!initial) return "—";
+  try {
+    return new Date(initial).toLocaleTimeString([], {
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+    });
+  } catch {
+    return "—";
+  }
+}
+
+function statusTone(healthy: number, total: number) {
+  if (total === 0) return { label: "Connecting", color: "text-muted", dot: "bg-muted" };
+  if (healthy === total)
+    return {
+      label: "All systems operational",
+      color: "text-emerald-400",
+      dot: "bg-emerald-400",
+    };
+  if (healthy === 0)
+    return { label: "Major outage", color: "text-red-400", dot: "bg-red-500" };
+  return {
+    label: "Partial degradation",
+    color: "text-amber-400",
+    dot: "bg-amber-400",
+  };
+}
 
 export default function StatusContent({
   initial,
@@ -27,9 +58,7 @@ export default function StatusContent({
   const [data, setData] = useState<HealthData | null>(initial);
   const [loading, setLoading] = useState(!initial);
   const [error, setError] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<"servers" | "extractors">(
-    "servers"
-  );
+  const [activeTab, setActiveTab] = useState<"servers" | "extractors">("servers");
   const [filter, setFilter] = useState<"all" | "healthy" | "unhealthy">("all");
   const [search, setSearch] = useState("");
   const [countdown, setCountdown] = useState(REFRESH_SECONDS);
@@ -42,19 +71,16 @@ export default function StatusContent({
     setError(null);
     try {
       // Same-origin proxy: no CORS handshake with the worker and the server's
-      // two-minute cache absorbs bursts of visitors.
+      // cache absorbs bursts of visitors.
       const res = await fetch("/api/health", { cache: "no-store" });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const json = (await res.json()) as HealthData;
       setData(json);
       setCountdown(REFRESH_SECONDS);
     } catch (e) {
-      // Keep the last good snapshot on screen; the error banner explains that
-      // the numbers may be a few minutes old.
+      // Keep the last good snapshot on screen; the banner explains staleness.
       setError(
-        e instanceof Error && e.message
-          ? e.message
-          : "Failed to fetch status"
+        e instanceof Error && e.message ? e.message : "Failed to fetch status",
       );
     } finally {
       inFlight.current = false;
@@ -67,13 +93,11 @@ export default function StatusContent({
     if (!initial) fetchHealth();
   }, [initial, fetchHealth]);
 
-  // Auto-refresh every 5 minutes
   useEffect(() => {
     const interval = setInterval(fetchHealth, REFRESH_SECONDS * 1000);
     return () => clearInterval(interval);
   }, [fetchHealth]);
 
-  // Countdown timer
   useEffect(() => {
     if (!data) return;
     const timer = setInterval(() => {
@@ -82,22 +106,22 @@ export default function StatusContent({
     return () => clearInterval(timer);
   }, [data]);
 
-  const items = activeTab === "servers" ? data?.servers : data?.extractors;
-
-  // Filter and search
   const matches = (p: HealthProvider) => {
     if (filter === "healthy" && !p.healthy) return false;
     if (filter === "unhealthy" && p.healthy) return false;
     if (search) {
       const q = search.toLowerCase();
-      return p.name.toLowerCase().includes(q) || p.domain.toLowerCase().includes(q);
+      return (
+        p.name.toLowerCase().includes(q) || p.domain.toLowerCase().includes(q)
+      );
     }
     return true;
   };
-  const filteredItems = items?.filter(matches) ?? [];
-  const filtered = data?.extractors?.filter(matches) ?? [];
 
-  // Group extractors by kind
+  const items = activeTab === "servers" ? data?.servers : data?.extractors;
+  const filteredItems = items?.filter(matches) ?? [];
+  const allExtractors = data?.extractors?.filter(matches) ?? [];
+
   const extractorGroups = data?.extractors
     ? {
         webview: data.extractors.filter((e) => e.kind === "webview"),
@@ -106,149 +130,202 @@ export default function StatusContent({
       }
     : null;
 
-  const totalHealthy =
-    (data?.summary?.servers?.healthy ?? 0) +
-    (data?.summary?.extractors?.healthy ?? 0);
-  const totalProviders =
-    (data?.summary?.servers?.total ?? 0) +
-    (data?.summary?.extractors?.total ?? 0);
+  const serversHealthy = data?.summary?.servers?.healthy ?? 0;
+  const serversTotal = data?.summary?.servers?.total ?? 0;
+  const extractorsHealthy = data?.summary?.extractors?.healthy ?? 0;
+  const extractorsTotal = data?.summary?.extractors?.total ?? 0;
+  const totalHealthy = serversHealthy + extractorsHealthy;
+  const totalProviders = serversTotal + extractorsTotal;
+  const tone = statusTone(totalHealthy, totalProviders);
+
+  const healthyResponses = [...(data?.servers ?? []), ...(data?.extractors ?? [])]
+    .filter((p) => p.healthy && p.responseMs > 0)
+    .map((p) => p.responseMs);
+  const avgLatency = healthyResponses.length
+    ? Math.round(
+        healthyResponses.reduce((a, b) => a + b, 0) / healthyResponses.length,
+      )
+    : 0;
+  const maxLatency = Math.max(400, ...healthyResponses);
+
+  const clock = formatClock(data?.timestamp);
 
   return (
-    <div className="noise-overlay relative min-h-screen bg-background">
-      {/* Header */}
-      <header className="sticky top-0 z-50 border-b border-border/50 bg-background/60 backdrop-blur-xl">
+    <div className="noise-overlay relative min-h-screen overflow-x-hidden">
+      <header className="sticky top-0 z-40 border-b border-[var(--hair)] bg-background/75 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-3">
             <Link
               href="/"
-              className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-muted transition-all hover:bg-border/50 hover:text-foreground"
+              className="inline-flex items-center gap-2 rounded-lg py-2 pr-1 text-sm text-muted transition-colors hover:text-foreground"
             >
               <ArrowLeft className="h-4 w-4" />
               <span className="hidden sm:inline">Home</span>
             </Link>
-            <div className="h-5 w-px bg-border" />
+            <span className="h-5 w-px bg-[var(--hair-strong)]" />
             <div className="flex items-center gap-2">
-              <Activity className="h-5 w-5 text-brand" />
-              <h1 className="text-lg font-bold">Server Status</h1>
+              <img src="/app_icon.png" alt="" className="h-6 w-6 rounded-md" />
+              <span className="text-sm font-semibold tracking-tight">
+                MaxStream
+              </span>
+              <span className="rounded border border-[var(--hair)] px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-muted">
+                Status
+              </span>
             </div>
           </div>
 
           <div className="flex items-center gap-2">
-            {data?.timestamp && (
-              <span className="hidden text-xs text-muted sm:inline">
-                Next refresh in {countdown}s
-              </span>
-            )}
+            <span
+              suppressHydrationWarning
+              className="hidden items-center gap-2 rounded-lg border border-[var(--hair)] px-2.5 py-1.5 font-mono text-[10px] uppercase tracking-wider text-muted md:inline-flex"
+            >
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${tone.dot} ${
+                  totalProviders > 0 ? "animate-pulse" : ""
+                }`}
+              />
+              {data ? `Updated ${clock}` : "Connecting"}
+            </span>
             <ThemeToggle />
             <button
               onClick={fetchHealth}
               disabled={loading}
-              className="flex items-center gap-2 rounded-xl border border-border bg-card px-4 py-2 text-sm font-medium text-muted transition-all hover:border-brand/30 hover:text-foreground disabled:opacity-50"
+              className="inline-flex items-center gap-2 rounded-lg border border-[var(--hair-strong)] px-3 py-2 text-sm text-muted transition-colors hover:border-foreground/30 hover:text-foreground disabled:opacity-50"
             >
-              <RefreshCw
-                className={`h-4 w-4 ${loading ? "animate-spin" : ""}`}
-              />
+              <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
               <span className="hidden sm:inline">Refresh</span>
             </button>
           </div>
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-12">
-        {/* Hero summary */}
-        <section className="relative mb-12 overflow-hidden rounded-3xl">
-          <div className="absolute inset-0 bg-gradient-to-br from-brand/10 via-transparent to-brand/5 animate-mesh-gradient" />
-          <div className="pointer-events-none absolute -top-24 -right-24 h-64 w-64 rounded-full bg-brand/10 blur-[100px] animate-glow-pulse" />
-          <div
-            className="pointer-events-none absolute -bottom-24 -left-24 h-56 w-56 rounded-full bg-brand/10 blur-[90px] animate-glow-pulse"
-            style={{ animationDelay: "1.5s" }}
-          />
+      <main className="relative mx-auto max-w-6xl px-4 pb-20 pt-10 sm:px-6 sm:pt-14">
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-[420px] bg-[radial-gradient(ellipse_at_35%_0%,var(--glow),transparent_65%)]" />
 
-          <div className="relative px-4 py-10 text-center sm:px-8 sm:py-14">
-            <div className="mb-6 inline-flex items-center gap-3 rounded-2xl glass px-6 py-4">
-              <div className="relative">
-                <div
-                  className={`h-4 w-4 rounded-full ${
-                    totalHealthy === totalProviders && totalProviders > 0
-                      ? "bg-green-500"
-                      : totalHealthy > 0
-                      ? "bg-yellow-500"
-                      : "bg-red-500"
-                  }`}
-                />
-                {totalHealthy === totalProviders && totalProviders > 0 && (
-                  <div className="absolute inset-0 h-4 w-4 animate-ping rounded-full bg-green-500 opacity-50" />
+        {/* Hero */}
+        <section className="relative grid gap-8 lg:grid-cols-[1.15fr_0.85fr] lg:items-end">
+          <div className="animate-fade-in-up">
+            <div className="flex items-center gap-2.5">
+              <span className="relative flex h-2 w-2">
+                {totalProviders > 0 && (
+                  <span
+                    className={`absolute inline-flex h-full w-full animate-ping-soft rounded-full ${tone.dot}`}
+                  />
                 )}
-              </div>
-              <span className="text-2xl font-bold sm:text-3xl">
-                {totalHealthy}/{totalProviders}
+                <span className={`relative inline-flex h-2 w-2 rounded-full ${tone.dot}`} />
               </span>
-              <span className="text-sm text-muted">providers healthy</span>
+              <span className="kicker">System status</span>
+              <span className="h-px w-8 bg-[var(--hair-strong)]" />
+              <span className="font-mono text-[10px] uppercase tracking-wider text-muted/70">
+                Live
+              </span>
             </div>
 
-            <h2 className="text-3xl font-bold tracking-tight sm:text-4xl lg:text-5xl">
-              Real-time <span className="gradient-text">health status</span>
-            </h2>
-            <p className="mx-auto mt-3 max-w-lg text-base text-muted sm:text-lg">
-              Monitoring all streaming servers and extractors. Auto-refreshes
-              every 5 minutes.
+            <h1 className="display mt-5 text-4xl sm:text-5xl lg:text-[3.5rem]">
+              {data ? (
+                <>
+                  {tone.label.split(" ").slice(0, -1).join(" ")}{" "}
+                  <span
+                    className={
+                      totalHealthy === totalProviders && totalProviders > 0
+                        ? "gradient-text"
+                        : tone.color
+                    }
+                  >
+                    {tone.label.split(" ").slice(-1)}
+                  </span>
+                </>
+              ) : (
+                <>
+                  Checking <span className="gradient-text">systems</span>
+                </>
+              )}
+            </h1>
+
+            <p className="mt-4 max-w-md text-sm leading-relaxed text-muted">
+              Live health of every streaming server and extractor. Results are
+              cached for five minutes and refresh automatically.
+            </p>
+          </div>
+
+          {/* Terminal readout */}
+          <div className="panel animate-fade-in-up rounded-xl p-4 font-mono text-[11px] leading-relaxed">
+            <div className="mb-3 flex items-center gap-1.5 border-b border-[var(--hair)] pb-3">
+              <span className="h-2 w-2 rounded-full bg-red-500/70" />
+              <span className="h-2 w-2 rounded-full bg-amber-400/70" />
+              <span className="h-2 w-2 rounded-full bg-emerald-400/70" />
+              <span className="ml-2 inline-flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-muted">
+                <Terminal className="h-3 w-3" /> health --watch
+              </span>
+            </div>
+            <dl className="space-y-1.5">
+              {[
+                ["servers", `${serversHealthy}/${serversTotal} healthy`],
+                ["extractors", `${extractorsHealthy}/${extractorsTotal} healthy`],
+                ["avg latency", avgLatency ? `${avgLatency}ms` : "—"],
+                ["next check", `${countdown}s`],
+              ].map(([k, v]) => (
+                <div key={k} className="flex items-baseline justify-between gap-4">
+                  <dt className="text-muted">{k}</dt>
+                  <dd className="tabular-nums text-foreground">{v}</dd>
+                </div>
+              ))}
+            </dl>
+            <p className="mt-3 flex items-center gap-1.5 border-t border-[var(--hair)] pt-3 text-[10px] text-muted">
+              <span className="text-brand">$</span>
+              <span className="inline-block h-3 w-1.5 animate-pulse bg-foreground/40" />
             </p>
           </div>
         </section>
 
-        {/* Summary cards */}
-        <div className="mb-8 grid grid-cols-2 gap-4 sm:grid-cols-4">
+        {/* Summary tiles */}
+        <div className="mt-10 grid grid-cols-2 gap-3 lg:grid-cols-4">
           {[
             {
               label: "Servers",
-              healthy: data?.summary?.servers?.healthy ?? 0,
-              total: data?.summary?.servers?.total ?? 0,
+              value: `${serversHealthy}/${serversTotal}`,
+              note: "Streaming origins",
               icon: Server,
-              color: "text-blue-500",
             },
             {
               label: "Extractors",
-              healthy: data?.summary?.extractors?.healthy ?? 0,
-              total: data?.summary?.extractors?.total ?? 0,
+              value: `${extractorsHealthy}/${extractorsTotal}`,
+              note: "Source resolvers",
               icon: Cpu,
-              color: "text-purple-500",
             },
             {
               label: "Healthy",
-              healthy: totalHealthy,
-              total: totalProviders,
+              value: String(totalHealthy),
+              note: "Passing checks",
               icon: CheckCircle2,
-              color: "text-green-500",
             },
             {
               label: "Unhealthy",
-              healthy:
-                totalProviders - totalHealthy,
-              total: totalProviders,
+              value: String(Math.max(0, totalProviders - totalHealthy)),
+              note: "Needs attention",
               icon: XCircle,
-              color: "text-red-500",
             },
           ].map((card) => (
-            <div
+            <TiltCard
               key={card.label}
-              className="card-3d glass-card relative overflow-hidden rounded-2xl p-4 text-center sm:p-5"
+              maxTilt={3}
+              className="panel panel-hover rounded-xl p-4"
             >
-              <card.icon className={`mx-auto mb-2 h-5 w-5 ${card.color}`} />
-              <p className="text-2xl font-bold sm:text-3xl">
-                {card.label === "Healthy" || card.label === "Unhealthy"
-                  ? card.healthy
-                  : `${card.healthy}/${card.total}`}
+              <div className="flex items-center justify-between">
+                <span className="kicker">{card.label}</span>
+                <card.icon className="h-3.5 w-3.5 text-muted" />
+              </div>
+              <p className="mt-3 text-2xl font-semibold tabular-nums tracking-tight">
+                {card.value}
               </p>
-              <p className="mt-1 text-xs text-muted sm:text-sm">
-                {card.label}
-              </p>
-            </div>
+              <p className="mt-0.5 text-[11px] text-muted">{card.note}</p>
+            </TiltCard>
           ))}
         </div>
 
-        {/* Tabs, search, filter */}
-        <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex gap-1 rounded-xl bg-border/30 p-1">
+        {/* Controls */}
+        <div className="mt-10 flex flex-col gap-3 border-b border-[var(--hair)] pb-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="inline-flex items-center gap-0.5 rounded-lg border border-[var(--hair)] bg-[var(--surface)] p-1">
             {(["servers", "extractors"] as const).map((tab) => (
               <button
                 key={tab}
@@ -257,45 +334,39 @@ export default function StatusContent({
                   setFilter("all");
                   setSearch("");
                 }}
-                className={`rounded-lg px-4 py-2 text-sm font-medium transition-all ${
+                className={`inline-flex items-center gap-2 rounded-md px-3 py-1.5 text-[13px] capitalize transition-colors ${
                   activeTab === tab
-                    ? "bg-brand text-white shadow-lg shadow-brand/30"
+                    ? "bg-foreground text-background"
                     : "text-muted hover:text-foreground"
                 }`}
               >
-                {tab === "servers" ? "Servers" : "Extractors"}
-                <span className="ml-1.5 text-xs opacity-70">
-                  ({tab === "servers"
-                    ? data?.summary?.servers?.total ?? 0
-                    : data?.summary?.extractors?.total ?? 0}
-                  )
+                {tab}
+                <span className="font-mono text-[10px] opacity-60">
+                  {tab === "servers" ? serversTotal : extractorsTotal}
                 </span>
               </button>
             ))}
           </div>
 
-          <div className="flex items-center gap-3">
-            {/* Search */}
-            <div className="relative flex-1 sm:w-64">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted" />
               <input
                 type="text"
-                placeholder="Search providers..."
+                placeholder="Search providers…"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="w-full rounded-xl border border-border bg-card py-2 pl-10 pr-4 text-sm text-foreground placeholder-muted transition-all focus:border-brand/50 focus:outline-none focus:ring-1 focus:ring-brand/20"
+                className="w-full rounded-lg border border-[var(--hair)] bg-[var(--surface)] py-2 pl-9 pr-3 text-[13px] text-foreground placeholder:text-muted focus:border-[var(--hair-strong)] focus:outline-none sm:w-56"
               />
             </div>
-
-            {/* Filter */}
-            <div className="flex gap-1 rounded-xl bg-border/30 p-1">
+            <div className="inline-flex items-center gap-0.5 rounded-lg border border-[var(--hair)] bg-[var(--surface)] p-1">
               {(["all", "healthy", "unhealthy"] as const).map((f) => (
                 <button
                   key={f}
                   onClick={() => setFilter(f)}
-                  className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-all ${
+                  className={`rounded-md px-2.5 py-1.5 font-mono text-[10px] uppercase tracking-wider transition-colors ${
                     filter === f
-                      ? "bg-card text-foreground shadow-sm"
+                      ? "bg-foreground/10 text-foreground"
                       : "text-muted hover:text-foreground"
                   }`}
                 >
@@ -306,9 +377,8 @@ export default function StatusContent({
           </div>
         </div>
 
-        {/* Error */}
         {error && (
-          <div className="mb-6 flex flex-col items-center gap-3 rounded-2xl border border-red-500/20 bg-red-500/5 p-6 text-center text-sm text-red-400 sm:flex-row sm:justify-between sm:text-left">
+          <div className="mt-5 flex flex-col items-center gap-3 rounded-lg border border-red-500/25 bg-red-500/[0.06] p-4 text-center text-[13px] text-red-400 sm:flex-row sm:justify-between sm:text-left">
             <span>
               {error}
               {data && " — showing the last successful check."}
@@ -316,190 +386,285 @@ export default function StatusContent({
             <button
               onClick={fetchHealth}
               disabled={loading}
-              className="shrink-0 rounded-full border border-red-500/30 px-4 py-1.5 text-xs font-medium transition-colors hover:bg-red-500/10 disabled:opacity-50"
+              className="shrink-0 rounded-md border border-red-500/30 px-3 py-1.5 font-mono text-[10px] uppercase tracking-wider transition-colors hover:bg-red-500/10 disabled:opacity-50"
             >
               Retry
             </button>
           </div>
         )}
 
-        {/* Loading skeletons */}
-        {loading && !data && (
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {Array.from({ length: 9 }).map((_, i) => (
-              <div
-                key={i}
-                className="h-20 animate-pulse rounded-xl bg-border/30"
-              />
-            ))}
-          </div>
-        )}
+        {loading && !data && <ProviderSkeleton />}
 
-        {/* A failed first load shouldn't leave a blank page below the banner. */}
         {!loading && !data && !error && (
-          <div className="rounded-2xl border border-border bg-card/50 p-8 text-center text-sm text-muted">
+          <div className="mt-8 rounded-lg border border-dashed border-[var(--hair-strong)] p-10 text-center text-sm text-muted">
             No status data available yet.
           </div>
         )}
 
-        {/* Servers grid */}
-        {activeTab === "servers" && data && (
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {filteredItems.map((p, i) => (
-              <StatusCard key={`${p.domain}-${i}`} provider={p} />
-            ))}
-            {filteredItems.length === 0 && (
-              <div className="col-span-full rounded-2xl border border-border bg-card/50 p-8 text-center text-sm text-muted">
-                No providers match your search.
-              </div>
-            )}
+        {data && activeTab === "servers" && (
+          <div className="mt-6">
+            <GroupHeader
+              label="Streaming servers"
+              healthy={filteredItems.filter((p) => p.healthy).length}
+              total={filteredItems.length}
+            />
+            <div className="space-y-1.5">
+              {filteredItems.map((p, i) => (
+                <ProviderRow
+                  key={`${p.domain}-${i}`}
+                  provider={p}
+                  maxLatency={maxLatency}
+                />
+              ))}
+            </div>
+            {filteredItems.length === 0 && <EmptyState />}
           </div>
         )}
 
-        {/* Extractors grouped */}
-        {activeTab === "extractors" && extractorGroups && (
-          <div className="space-y-8">
+        {data && activeTab === "extractors" && extractorGroups && (
+          <div className="mt-6 space-y-8">
             {(
               [
-                {
-                  key: "webview",
-                  label: "WebView-Based",
-                  items: extractorGroups.webview,
-                  icon: "🌐",
-                },
-                {
-                  key: "api",
-                  label: "API / Worker",
-                  items: extractorGroups.api,
-                  icon: "⚡",
-                },
-                {
-                  key: "native",
-                  label: "Native / HTTP",
-                  items: extractorGroups.native,
-                  icon: "🔗",
-                },
+                { key: "webview", label: "WebView-based", items: extractorGroups.webview },
+                { key: "api", label: "API / Worker", items: extractorGroups.api },
+                { key: "native", label: "Native / HTTP", items: extractorGroups.native },
               ] as const
-            ).map(
-              (group) =>
-                group.items.length > 0 && (
-                  <div key={group.key}>
-                    <div className="mb-4 flex items-center gap-3">
-                      <span className="text-lg">{group.icon}</span>
-                      <h3 className="text-lg font-semibold">{group.label}</h3>
-                      <span className="rounded-full bg-green-500/10 px-2.5 py-0.5 text-xs font-medium text-green-500">
-                        {group.items.filter((e) => e.healthy).length}/
-                        {group.items.length} online
-                      </span>
-                      <div className="h-px flex-1 bg-border/50" />
-                    </div>
-                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                      {group.items
-                        .filter(matches)
-                        .map((p, i) => (
-                          <StatusCard
-                            key={`${p.domain}-${i}`}
-                            provider={p}
-                          />
-                        ))}
-                    </div>
+            ).map((group) => {
+              const visible = group.items.filter(matches);
+              if (group.items.length === 0) return null;
+              return (
+                <div key={group.key}>
+                  <GroupHeader
+                    label={group.label}
+                    healthy={visible.filter((e) => e.healthy).length}
+                    total={visible.length}
+                  />
+                  <div className="space-y-1.5">
+                    {visible.map((p, i) => (
+                      <ProviderRow
+                        key={`${group.key}-${p.domain}-${i}`}
+                        provider={p}
+                        maxLatency={maxLatency}
+                      />
+                    ))}
+                    {visible.length === 0 && (
+                      <p className="rounded-lg border border-dashed border-[var(--hair)] p-5 text-center text-xs text-muted">
+                        Nothing in this group matches your filters.
+                      </p>
+                    )}
                   </div>
-                )
-            )}
-            {filtered && filtered.length === 0 && (
-              <div className="rounded-2xl border border-border bg-card/50 p-8 text-center text-sm text-muted">
-                No extractors match your search.
-              </div>
-            )}
+                </div>
+              );
+            })}
+            {allExtractors.length === 0 && <EmptyState />}
           </div>
         )}
 
-        {/* Last updated */}
-        {data?.timestamp && (
-          <div className="mt-10 text-center text-xs text-muted">
-            Last updated:{" "}
-            {new Date(data.timestamp).toLocaleString()} · Cached for 5 minutes
-          </div>
-        )}
+        <div className="mt-10 flex flex-col items-center justify-between gap-3 border-t border-[var(--hair)] pt-5 text-[10px] text-muted sm:flex-row">
+          <span
+            suppressHydrationWarning
+            className="font-mono uppercase tracking-wider"
+          >
+            {data?.timestamp
+              ? `Last check ${new Date(data.timestamp).toLocaleString()}`
+              : "Waiting for the first check"}
+          </span>
+          <span className="inline-flex items-center gap-1.5 font-mono uppercase tracking-wider">
+            <Gauge className="h-3.5 w-3.5" />
+            Auto-refresh every 5 minutes
+          </span>
+        </div>
       </main>
     </div>
   );
 }
 
-function ThemeToggle() {
-  const { theme, toggle } = useTheme();
+function GroupHeader({
+  label,
+  healthy,
+  total,
+}: {
+  label: string;
+  healthy: number;
+  total: number;
+}) {
   return (
-    <button
-      onClick={toggle}
-      aria-label="Toggle theme"
-      className="rounded-xl border border-border bg-card p-2 text-muted transition-all hover:border-brand/30 hover:text-foreground"
-    >
-      {theme === "dark" ? (
-        <Sun className="h-4 w-4" />
-      ) : (
-        <Moon className="h-4 w-4" />
-      )}
-    </button>
+    <div className="mb-3 flex items-center gap-3">
+      <h2 className="text-[13px] font-medium">{label}</h2>
+      <span className="rounded border border-[var(--hair)] px-1.5 py-0.5 font-mono text-[10px] tabular-nums text-muted">
+        {healthy}/{total} online
+      </span>
+      <span className="h-px flex-1 bg-[var(--hair)]" />
+    </div>
   );
 }
 
-function StatusCard({ provider }: { provider: HealthProvider }) {
+function EmptyState() {
+  return (
+    <p className="rounded-lg border border-dashed border-[var(--hair-strong)] p-8 text-center text-sm text-muted">
+      No providers match your search.
+    </p>
+  );
+}
+
+function ProviderRow({
+  provider,
+  maxLatency,
+}: {
+  provider: HealthProvider;
+  maxLatency: number;
+}) {
   const isHealthy = provider.healthy;
   const isUnknown = provider.status === 0 && !provider.error;
+  const pct = isHealthy
+    ? Math.min(100, Math.max(8, (provider.responseMs / maxLatency) * 100))
+    : 0;
 
   return (
-    <div
-      className={`group glass-card card-3d relative overflow-hidden rounded-xl p-4 ${
-        isHealthy
-          ? "hover:shadow-lg hover:shadow-green-500/5"
-          : "hover:shadow-lg hover:shadow-red-500/5"
-      }`}
-    >
-      <div className="flex items-center gap-3">
-        {/* Status dot */}
-        <div className="relative shrink-0">
-          <div
-            className={`h-3 w-3 rounded-full ${
+    <div className="panel panel-hover group flex flex-col gap-3 rounded-lg px-4 py-3 sm:flex-row sm:items-center sm:gap-4">
+      <div className="flex min-w-0 flex-1 items-center gap-3">
+        <span className="relative flex h-2 w-2 shrink-0">
+          {isHealthy && (
+            <span className="absolute inline-flex h-full w-full animate-ping-soft rounded-full bg-emerald-400" />
+          )}
+          <span
+            className={`relative inline-flex h-2 w-2 rounded-full ${
               isHealthy
-                ? "bg-green-500"
+                ? "bg-emerald-400"
                 : isUnknown
-                ? "bg-yellow-500"
+                ? "bg-amber-400"
                 : "bg-red-500"
             }`}
           />
-          {isHealthy && (
-            <div className="absolute inset-0 h-3 w-3 animate-ping rounded-full bg-green-500 opacity-50" />
-          )}
-        </div>
+        </span>
 
-        {/* Info */}
-        <div className="flex-1 min-w-0">
+        <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            <p className="text-sm font-semibold truncate">{provider.name}</p>
+            <p className="truncate text-[13px] font-medium">{provider.name}</p>
             {provider.kind && (
-              <span className="shrink-0 rounded-full bg-border/50 px-2 py-0.5 text-[10px] font-medium text-muted uppercase">
+              <span className="shrink-0 rounded border border-[var(--hair)] px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-wider text-muted">
                 {provider.kind}
               </span>
             )}
           </div>
-          <p className="mt-0.5 text-xs text-muted truncate">{provider.domain}</p>
-        </div>
-
-        {/* Response time */}
-        <div className="shrink-0 text-right">
-          {isHealthy ? (
-            <span className="text-sm font-semibold text-green-500">
-              {provider.responseMs}ms
-            </span>
-          ) : isUnknown ? (
-            <span className="text-xs text-yellow-500">Unknown</span>
-          ) : (
-            <span className="text-xs text-red-400">
-              {provider.error || `HTTP ${provider.status}`}
-            </span>
-          )}
+          <p className="mt-0.5 truncate font-mono text-[10px] text-muted/80">
+            {provider.domain}
+          </p>
         </div>
       </div>
+
+      <div className="flex items-center justify-between gap-4 sm:justify-end">
+        <div className="hidden w-28 items-center gap-2 sm:flex">
+          <div className="h-1 flex-1 overflow-hidden rounded-full bg-[var(--hair)]">
+            <div
+              className={`h-full rounded-full transition-all duration-700 ${
+                isHealthy ? "bg-emerald-400/70" : "bg-transparent"
+              }`}
+              style={{ width: `${pct}%` }}
+            />
+          </div>
+          <span className="w-11 shrink-0 text-right font-mono text-[10px] tabular-nums text-muted">
+            {isHealthy ? `${provider.responseMs}ms` : "—"}
+          </span>
+        </div>
+
+        <span
+          className={`shrink-0 rounded border px-2 py-1 font-mono text-[9px] uppercase tracking-wider ${
+            isHealthy
+              ? "border-emerald-500/25 bg-emerald-500/[0.08] text-emerald-400"
+              : isUnknown
+              ? "border-amber-500/25 bg-amber-500/[0.08] text-amber-400"
+              : "border-red-500/25 bg-red-500/[0.08] text-red-400"
+          }`}
+        >
+          {isHealthy
+            ? "Operational"
+            : isUnknown
+            ? "Unknown"
+            : provider.error
+            ? "Error"
+            : `HTTP ${provider.status}`}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function ProviderSkeleton() {
+  return (
+    <div className="mt-6 space-y-3">
+      <div className="skeleton h-4 w-40 rounded" />
+      <div className="space-y-1.5">
+        {Array.from({ length: 6 }).map((_, i) => (
+          <div
+            key={i}
+            className="flex items-center gap-4 rounded-lg border border-[var(--hair)] px-4 py-4"
+          >
+            <div className="skeleton h-2 w-2 rounded-full" />
+            <div className="flex-1 space-y-2">
+              <div className="skeleton h-3 w-1/3 rounded" />
+              <div className="skeleton h-2.5 w-1/2 rounded" />
+            </div>
+            <div className="skeleton hidden h-1 w-28 rounded-full sm:block" />
+            <div className="skeleton h-5 w-20 rounded" />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Streamed while the server fetches health, and used by loading.tsx. */
+export function StatusSkeleton() {
+  return (
+    <div className="noise-overlay relative min-h-screen overflow-x-hidden">
+      <header className="border-b border-[var(--hair)]">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
+          <div className="flex items-center gap-3">
+            <Link
+              href="/"
+              className="inline-flex items-center gap-2 rounded-lg py-2 pr-1 text-sm text-muted transition-colors hover:text-foreground"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              <span className="hidden sm:inline">Home</span>
+            </Link>
+            <span className="h-5 w-px bg-[var(--hair-strong)]" />
+            <div className="flex items-center gap-2">
+              <img src="/app_icon.png" alt="" className="h-6 w-6 rounded-md" />
+              <span className="text-sm font-semibold tracking-tight">MaxStream</span>
+              <span className="rounded border border-[var(--hair)] px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-muted">
+                Status
+              </span>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <ThemeToggle />
+            <div className="inline-flex items-center gap-2 rounded-lg border border-[var(--hair)] px-3 py-2 text-sm text-muted">
+              <Activity className="h-4 w-4 animate-pulse" />
+              <span className="hidden font-mono text-[10px] uppercase tracking-wider sm:inline">
+                Connecting
+              </span>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-6xl px-4 pb-20 pt-10 sm:px-6 sm:pt-14">
+        <div className="grid gap-8 lg:grid-cols-[1.15fr_0.85fr] lg:items-end">
+          <div>
+            <div className="skeleton h-3 w-40 rounded" />
+            <div className="skeleton mt-5 h-12 w-4/5 rounded-lg sm:h-14" />
+            <div className="skeleton mt-4 h-3 w-full max-w-md rounded" />
+          </div>
+          <div className="panel h-[168px] rounded-xl" />
+        </div>
+        <div className="mt-10 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <div key={i} className="panel h-[104px] rounded-xl" />
+          ))}
+        </div>
+        <ProviderSkeleton />
+      </main>
     </div>
   );
 }

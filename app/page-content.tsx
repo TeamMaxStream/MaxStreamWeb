@@ -10,8 +10,6 @@ import {
   Zap,
   RefreshCw,
   ChevronRight,
-  Sun,
-  Moon,
   Menu,
   X,
   ChevronDown,
@@ -27,9 +25,11 @@ import {
   Tag,
   HardDriveDownload,
   Film,
+  ArrowUpRight,
 } from "lucide-react";
 import Link from "next/link";
-import { useTheme } from "@/components/theme-provider";
+import ThemeToggle from "@/components/theme-toggle";
+import TiltCard from "@/components/tilt-card";
 import type { RepoStats } from "@/lib/github";
 import { useRepoStats, formatCount } from "@/lib/use-repo-stats";
 
@@ -52,8 +52,7 @@ const NAV_LINKS = [
 
 // One observer for every reveal element instead of one per card, plus a
 // safety net: anything not revealed within a few seconds, or stuck below an
-// already-failed viewport, is shown regardless. An element stuck at
-// `opacity: 0` used to stay invisible until a reload re-ran the observers.
+// already-failed viewport, is shown regardless.
 let revealObserver: IntersectionObserver | null = null;
 const revealTimers = new WeakMap<Element, number>();
 
@@ -67,17 +66,11 @@ function revealNow(el: Element) {
 
 function revealLater(el: Element, delay: number) {
   if (revealTimers.has(el)) return;
-  revealTimers.set(
-    el,
-    window.setTimeout(() => revealNow(el), delay + 600),
-  );
+  revealTimers.set(el, window.setTimeout(() => revealNow(el), delay + 600));
 }
 
 let revealScrollBound = false;
 
-// Scroll is an escape hatch from a doomed set of observers: anything below the
-// fold that never fires (e.g. a restored scroll position from an earlier
-// document) is revealed as soon as the user scrolls or resizes.
 function bindRevealFallbacks() {
   if (revealScrollBound) return;
   revealScrollBound = true;
@@ -160,7 +153,7 @@ export default function Home({ stats }: { stats: RepoStats }) {
   const [downloadOpen, setDownloadOpen] = useState(false);
 
   return (
-    <div className="flex min-h-screen flex-col noise-overlay">
+    <div className="noise-overlay flex min-h-screen flex-col">
       <Navbar
         onMenuToggle={() => setSidebarOpen((o) => !o)}
         onDownload={() => setDownloadOpen(true)}
@@ -176,13 +169,14 @@ export default function Home({ stats }: { stats: RepoStats }) {
 
       {sidebarOpen && (
         <div
-          className="fixed inset-0 z-30 bg-black/40 backdrop-blur-sm lg:hidden"
+          className="fixed inset-0 z-30 bg-black/60 backdrop-blur-sm lg:hidden"
           onClick={() => setSidebarOpen(false)}
         />
       )}
 
       <main className="flex-1">
         <Hero stats={live} onDownload={() => setDownloadOpen(true)} />
+        <Ticker />
         <Features />
         <Screenshots />
         <DownloadSection
@@ -204,82 +198,78 @@ function Navbar({
   onMenuToggle: () => void;
   onDownload: () => void;
 }) {
-  const { theme, toggle } = useTheme();
   const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {
-    const handler = () => setScrolled(window.scrollY > 20);
+    const handler = () => setScrolled(window.scrollY > 16);
     window.addEventListener("scroll", handler, { passive: true });
     return () => window.removeEventListener("scroll", handler);
   }, []);
 
   return (
     <nav
-      className={`sticky top-0 z-40 transition-all duration-300 ${
+      className={`sticky top-0 z-40 border-b transition-colors duration-300 ${
         scrolled
-          ? "border-b border-border/50 bg-background/60 shadow-lg shadow-black/5 backdrop-blur-xl"
-          : "border-b border-transparent bg-background/0"
+          ? "border-[var(--hair)] bg-background/75 backdrop-blur-xl"
+          : "border-transparent bg-transparent"
       }`}
     >
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2">
           <button
             onClick={onMenuToggle}
-            className="rounded-xl p-2 hover:bg-border/50 lg:hidden"
+            className="mr-1 rounded-lg p-2 text-muted transition-colors hover:bg-[var(--hair)] hover:text-foreground lg:hidden"
             aria-label="Menu"
           >
             <Menu className="h-5 w-5" />
           </button>
-          <a href="#" className="flex items-center gap-2.5 group">
-            <div className="relative">
+          <a href="#" className="group flex items-center gap-2.5">
+            <span className="relative">
               <img
                 src="/app_icon.png"
-                alt="MaxStream"
-                className="h-8 w-8 rounded-xl transition-transform duration-300 group-hover:scale-110"
+                alt=""
+                className="h-8 w-8 rounded-lg ring-1 ring-[var(--hair)] transition-transform duration-300 group-hover:scale-105"
               />
-              <div className="absolute inset-0 rounded-xl bg-brand/20 blur-md opacity-0 transition-opacity group-hover:opacity-100" />
-            </div>
-            <span className="text-lg font-bold tracking-tight">
+            </span>
+            <span className="text-[15px] font-semibold tracking-tight">
               MaxStream
+            </span>
+            <span className="hidden rounded border border-[var(--hair)] px-1.5 py-0.5 font-mono text-[10px] text-muted sm:inline">
+              OSS
             </span>
           </a>
         </div>
 
-        <div className="hidden items-center gap-1 lg:flex">
+        <div className="hidden items-center gap-0.5 lg:flex">
           {NAV_LINKS.map((l) => (
             <a
               key={l.href}
               href={l.href}
-              className="rounded-xl px-4 py-2 text-sm text-muted transition-all hover:bg-border/50 hover:text-foreground"
+              className="rounded-lg px-3 py-2 text-sm text-muted transition-colors hover:bg-[var(--hair)] hover:text-foreground"
             >
               {l.label}
             </a>
           ))}
           <Link
             href="/status"
-            className="rounded-xl px-4 py-2 text-sm text-muted transition-all hover:bg-border/50 hover:text-foreground"
+            className="ml-1 inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm text-muted transition-colors hover:bg-[var(--hair)] hover:text-foreground"
           >
+            <span className="relative flex h-1.5 w-1.5">
+              <span className="absolute inline-flex h-full w-full animate-ping-soft rounded-full bg-emerald-400" />
+              <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-400" />
+            </span>
             Status
           </Link>
         </div>
 
         <div className="flex items-center gap-2">
-          <button
-            onClick={toggle}
-            className="rounded-xl p-2 text-muted transition-all hover:bg-border/50 hover:text-foreground"
-            aria-label="Toggle theme"
-          >
-            {theme === "dark" ? (
-              <Sun className="h-4 w-4" />
-            ) : (
-              <Moon className="h-4 w-4" />
-            )}
-          </button>
+          <ThemeToggle />
           <button
             onClick={onDownload}
-            className="hidden rounded-full bg-brand px-4 py-2 text-sm font-semibold text-white transition-all hover:bg-brand-dark hover:shadow-lg hover:shadow-brand/30 sm:inline-flex"
+            className="hidden items-center gap-2 rounded-lg bg-foreground px-3.5 py-2 text-sm font-medium text-background transition-all hover:opacity-90 sm:inline-flex"
           >
             Download
+            <ArrowUpRight className="h-3.5 w-3.5" />
           </button>
         </div>
       </div>
@@ -299,83 +289,77 @@ function Sidebar({
   return (
     <aside
       aria-hidden={!open}
-      className={`fixed inset-y-0 left-0 z-40 flex w-72 flex-col border-r border-border bg-card/80 backdrop-blur-2xl transition-transform duration-300 ease-out lg:hidden ${
+      className={`fixed inset-y-0 left-0 z-40 flex w-72 flex-col border-r border-[var(--hair)] bg-background/95 backdrop-blur-2xl transition-transform duration-300 ease-out lg:hidden ${
         open ? "translate-x-0" : "-translate-x-full"
       }`}
     >
-      <div className="flex h-16 items-center justify-between border-b border-border px-4">
+      <div className="flex h-16 items-center justify-between border-b border-[var(--hair)] px-4">
         <a href="#" className="flex items-center gap-2.5" onClick={onClose}>
-          <img
-            src="/app_icon.png"
-            alt="MaxStream"
-            className="h-8 w-8 rounded-xl"
-          />
-          <span className="text-lg font-bold tracking-tight">MaxStream</span>
+          <img src="/app_icon.png" alt="" className="h-8 w-8 rounded-lg" />
+          <span className="text-lg font-semibold tracking-tight">MaxStream</span>
         </a>
         <button
           onClick={onClose}
-          className="rounded-xl p-2 hover:bg-border/50"
+          className="rounded-lg p-2 text-muted hover:bg-[var(--hair)] hover:text-foreground"
           aria-label="Close menu"
         >
           <X className="h-5 w-5" />
         </button>
       </div>
 
-      <nav className="flex-1 overflow-y-auto p-4">
-        <div className="space-y-1">
+      <nav className="flex-1 overflow-y-auto p-3">
+        <p className="kicker px-3 py-2">Navigate</p>
+        <div className="space-y-0.5">
           {NAV_LINKS.map((l) => (
             <a
               key={l.href}
               href={l.href}
               onClick={onClose}
-              className="block rounded-xl px-4 py-3 text-sm font-medium text-muted transition-all hover:bg-border/50 hover:text-foreground"
+              className="block rounded-lg px-3 py-2.5 text-sm text-muted transition-colors hover:bg-[var(--hair)] hover:text-foreground"
             >
               {l.label}
             </a>
           ))}
         </div>
 
-        <div className="mt-8 space-y-1">
+        <p className="kicker mt-6 px-3 py-2">Resources</p>
+        <div className="space-y-0.5">
           <a
-            href="https://github.com/TeamMaxStream/MaxStream"
+            href={GITHUB_REPO}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center gap-3 rounded-xl px-4 py-3 text-sm text-muted transition-all hover:bg-border/50 hover:text-foreground"
+            className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-muted transition-colors hover:bg-[var(--hair)] hover:text-foreground"
           >
-            <Code2 className="h-4 w-4" />
-            GitHub
+            <Code2 className="h-4 w-4" /> GitHub
           </a>
           <a
-            href="https://github.com/TeamMaxStream/MaxStream/releases"
+            href={RELEASES_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center gap-3 rounded-xl px-4 py-3 text-sm text-muted transition-all hover:bg-border/50 hover:text-foreground"
+            className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-muted transition-colors hover:bg-[var(--hair)] hover:text-foreground"
           >
-            <ExternalLink className="h-4 w-4" />
-            Releases
+            <ExternalLink className="h-4 w-4" /> Releases
           </a>
           <Link
             href="/status"
             onClick={onClose}
-            className="flex items-center gap-3 rounded-xl px-4 py-3 text-sm text-muted transition-all hover:bg-border/50 hover:text-foreground"
+            className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-muted transition-colors hover:bg-[var(--hair)] hover:text-foreground"
           >
-            <Activity className="h-4 w-4" />
-            Server Status
+            <Activity className="h-4 w-4" /> Server Status
           </Link>
         </div>
       </nav>
 
-      <div className="border-t border-border p-4 space-y-2">
+      <div className="border-t border-[var(--hair)] p-3">
         <button
           onClick={onDownload}
-          className="flex w-full flex-col items-center gap-0.5 rounded-2xl bg-brand px-4 py-3 text-sm font-semibold text-white transition-all hover:bg-brand-dark hover:shadow-lg hover:shadow-brand/30"
+          className="flex w-full items-center justify-between rounded-lg bg-foreground px-4 py-3 text-sm font-medium text-background"
         >
           <span className="flex items-center gap-2">
-            <Download className="h-4 w-4" />
-            Download
+            <Download className="h-4 w-4" /> Download
           </span>
-          <span className="text-[11px] font-normal text-white/80">
-            Android · Android TV · Windows
+          <span className="font-mono text-[10px] opacity-60">
+            ANDROID · TV · WIN
           </span>
         </button>
       </div>
@@ -383,110 +367,143 @@ function Sidebar({
   );
 }
 
-function Hero({
-  stats,
-  onDownload,
+function PhoneShot({
+  src,
+  alt,
+  priority = false,
 }: {
-  stats: RepoStats;
-  onDownload: () => void;
+  src: string;
+  alt: string;
+  priority?: boolean;
 }) {
   return (
+    <div className="relative rounded-[1.65rem] border border-white/10 bg-[#0b0c0e] p-1 shadow-[0_30px_80px_-30px_rgba(0,0,0,0.9)]">
+      <div className="absolute left-1/2 top-0 z-10 h-4 w-16 -translate-x-1/2 rounded-b-xl bg-[#0b0c0e]" />
+      <div className="overflow-hidden rounded-[1.35rem]">
+        <img
+          src={src}
+          alt={alt}
+          loading={priority ? "eager" : "lazy"}
+          className="block h-auto w-full object-cover"
+        />
+      </div>
+    </div>
+  );
+}
+
+function Hero({ stats, onDownload }: { stats: RepoStats; onDownload: () => void }) {
+  return (
     <section className="relative overflow-hidden">
-      {/* Animated mesh gradient background */}
-      <div className="absolute inset-0 bg-gradient-to-br from-brand/10 via-transparent to-brand/5 animate-mesh-gradient" />
+      <div className="pointer-events-none absolute inset-0 grid-lines opacity-70" />
+      <div className="absolute -top-32 left-1/2 h-[420px] w-[720px] -translate-x-1/2 rounded-full bg-[radial-gradient(ellipse_at_center,var(--glow),transparent_65%)] blur-2xl" />
 
-      {/* Glowing orbs */}
-      <div className="absolute -top-40 -right-40 h-96 w-96 rounded-full bg-brand/10 blur-[120px] animate-glow-pulse" />
-      <div className="absolute -bottom-40 -left-40 h-80 w-80 rounded-full bg-brand/10 blur-[100px] animate-glow-pulse" style={{ animationDelay: "1.5s" }} />
-      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-64 w-64 rounded-full bg-brand/5 blur-[80px] animate-float-slow" />
+      <div className="relative mx-auto grid max-w-6xl items-center gap-14 px-4 pb-20 pt-14 sm:px-6 sm:pt-20 lg:grid-cols-[1.02fr_0.98fr] lg:gap-10 lg:pb-28 lg:pt-24">
+        <div className="animate-fade-in-up">
+          <div className="inline-flex items-center gap-2.5 rounded-full border border-[var(--hair)] bg-[var(--surface)] py-1 pl-2 pr-3 text-[11px]">
+            <span className="rounded-full bg-brand/15 px-2 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wider text-brand">
+              {stats.version ? `v${stats.version}` : "Latest"}
+            </span>
+            <span className="text-muted">
+              Shared history, TV library, Windows desktop
+            </span>
+          </div>
 
-      {/* Rotating gradient ring */}
-      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-[600px] w-[600px] rounded-full border border-brand/10 animate-rotate-slow opacity-40" />
-      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-[800px] w-[800px] rounded-full border border-brand/10 animate-rotate-slow opacity-20" style={{ animationDirection: "reverse", animationDuration: "30s" }} />
+          <h1 className="display mt-6 text-[2.7rem] leading-[1.02] sm:text-6xl lg:text-[4.1rem]">
+            Every screen.
+            <br />
+            <span className="text-muted">One </span>
+            <span className="gradient-text">library.</span>
+          </h1>
 
-      <div className="relative mx-auto max-w-6xl px-4 py-24 text-center sm:px-6 sm:py-32 lg:py-40">
-        {/* Badge */}
-        <div className="mb-8 inline-flex items-center gap-2 rounded-full glass px-4 py-2 text-xs sm:text-sm animate-fade-in-up">
-          <span className="relative flex h-2 w-2">
-            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-green-400 opacity-75" />
-            <span className="relative inline-flex h-2 w-2 rounded-full bg-green-500" />
-          </span>
-          <span className="text-muted">
-            {stats.version ? `v${stats.version}` : "Latest release"} — Shared
-            watch history, TV Library & Windows desktop
-          </span>
-        </div>
+          <p className="mt-6 max-w-md text-[15px] leading-relaxed text-muted sm:text-base">
+            Stream movies and series on Android, Android TV, and Windows. Sign
+            in once and your watchlist, history, and progress follow you.
+          </p>
 
-        {/* Headline */}
-        <h1
-          className="mx-auto max-w-4xl text-4xl font-bold leading-[1.1] tracking-tight sm:text-6xl lg:text-7xl animate-fade-in-up"
-          style={{ animationDelay: "100ms" }}
-        >
-          Stream{" "}
-          <span className="gradient-text">
-            movies & series
-          </span>{" "}
-          on any device
-        </h1>
+          <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
+            <button
+              onClick={onDownload}
+              className="group relative inline-flex items-center justify-center gap-2 overflow-hidden rounded-lg bg-brand px-5 py-3 text-sm font-medium text-white transition-transform hover:-translate-y-0.5"
+            >
+              <Download className="h-4 w-4" />
+              Download MaxStream
+              <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+            </button>
+            <a
+              href={GITHUB_REPO}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center justify-center gap-2 rounded-lg border border-[var(--hair-strong)] px-5 py-3 text-sm font-medium text-muted transition-colors hover:border-foreground/30 hover:text-foreground"
+            >
+              <Code2 className="h-4 w-4" />
+              View source
+            </a>
+          </div>
 
-        {/* Subtitle */}
-        <p
-          className="mx-auto mt-6 max-w-xl text-base leading-relaxed text-muted sm:text-lg animate-fade-in-up"
-          style={{ animationDelay: "200ms" }}
-        >
-          Watch on your phone, tablet, Android TV, or Windows PC. Sign in once
-          to sync your watchlist, watch history, and progress everywhere.
-        </p>
-
-        {/* Single download CTA: the dialog then asks for the device. */}
-        <div
-          className="mt-10 flex flex-col items-center gap-4 animate-fade-in-up"
-          style={{ animationDelay: "300ms" }}
-        >
-          <button
-            onClick={onDownload}
-            className="group relative flex w-full items-center justify-center gap-2.5 rounded-full bg-brand px-8 py-4 text-sm font-semibold text-white transition-all hover:bg-brand-dark sm:w-auto sm:text-base"
-          >
-            <div className="absolute inset-0 rounded-full animate-glow-ring opacity-0 transition-opacity group-hover:opacity-100" />
-            <Download className="h-5 w-5" />
-            Download for Android, Android TV & Windows
-            <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
-          </button>
-          <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs text-muted">
+          <div className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-muted">
             <span className="inline-flex items-center gap-1.5">
               <Smartphone className="h-3.5 w-3.5" /> Android
             </span>
+            <span className="h-3 w-px bg-[var(--hair-strong)]" />
             <span className="inline-flex items-center gap-1.5">
               <Tv className="h-3.5 w-3.5" /> Android TV
             </span>
+            <span className="h-3 w-px bg-[var(--hair-strong)]" />
             <span className="inline-flex items-center gap-1.5">
               <MonitorPlay className="h-3.5 w-3.5" /> Windows
             </span>
-            <span className={stats.version ? "" : "hidden"}>
-              {stats.version ? `v${stats.version}` : ""}
+            <span className="h-3 w-px bg-[var(--hair-strong)]" />
+            <span className="inline-flex items-center gap-1.5 font-mono text-[11px]">
+              <Shield className="h-3.5 w-3.5" /> Open source · MIT
             </span>
           </div>
         </div>
 
-        <StatsStrip stats={stats} />
+        {/* Layered 3D screenshot stage */}
+        <div className="stage-3d relative mx-auto h-[420px] w-full max-w-[440px] sm:h-[480px] lg:h-[520px]">
+          <div className="absolute inset-0 rounded-full bg-[radial-gradient(circle_at_50%_45%,rgba(210,10,31,0.22),transparent_62%)] blur-2xl" />
+          <div className="absolute left-1/2 top-1/2 h-[360px] w-[360px] -translate-x-1/2 -translate-y-1/2 rounded-full border border-[var(--hair)] animate-rotate-slow" />
+          <div className="absolute left-1/2 top-1/2 h-[460px] w-[460px] -translate-x-1/2 -translate-y-1/2 rounded-full border border-dashed border-[var(--hair)]" />
 
-        {/* Trust badges */}
-        <div
-          className="mt-10 flex flex-wrap items-center justify-center gap-8 sm:gap-12 animate-fade-in-up"
-          style={{ animationDelay: "500ms" }}
-        >
-          {[
-            { icon: Globe, label: "Open Source" },
-            { icon: Zap, label: "Fast & Lightweight" },
-            { icon: Shield, label: "Private & Secure" },
-          ].map((stat) => (
-            <div key={stat.label} className="flex items-center gap-2 text-sm text-muted">
-              <stat.icon className="h-4 w-4 text-brand/70" />
-              {stat.label}
+          <div className="absolute left-0 top-24 w-[42%] rotate-[-8deg] opacity-70 sm:w-[190px]">
+            <div className="animate-float-slow">
+              <PhoneShot src="/screenshots/Search_Screen1.jpg" alt="Search screen" />
             </div>
-          ))}
+          </div>
+          <div className="absolute right-0 top-14 w-[42%] rotate-[7deg] opacity-80 sm:w-[190px]">
+            <div className="animate-float">
+              <PhoneShot src="/screenshots/Watchlist_Screen.jpg" alt="Watchlist screen" />
+            </div>
+          </div>
+          <div className="absolute left-1/2 top-6 w-[52%] -translate-x-1/2 sm:w-[236px]">
+            <div className="animate-float-slow" style={{ animationDelay: "1.2s" }}>
+              <PhoneShot
+                src="/screenshots/Home_Screen.jpg"
+                alt="MaxStream home screen"
+                priority
+              />
+            </div>
+          </div>
+
+          <div className="absolute bottom-6 left-0 flex items-center gap-2 rounded-lg border border-[var(--hair)] bg-background/80 px-3 py-2 backdrop-blur-md">
+            <span className="relative flex h-1.5 w-1.5">
+              <span className="absolute inline-flex h-full w-full animate-ping-soft rounded-full bg-emerald-400" />
+              <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-400" />
+            </span>
+            <span className="font-mono text-[10px] uppercase tracking-wider text-muted">
+              Synced
+            </span>
+          </div>
+          <div className="absolute bottom-16 right-0 flex items-center gap-2 rounded-lg border border-[var(--hair)] bg-background/80 px-3 py-2 backdrop-blur-md">
+            <Play className="h-3 w-3 fill-brand text-brand" />
+            <span className="font-mono text-[10px] uppercase tracking-wider text-muted">
+              Continue
+            </span>
+          </div>
         </div>
       </div>
+
+      <StatsStrip stats={stats} />
     </section>
   );
 }
@@ -501,9 +518,9 @@ function StatsStrip({ stats }: { stats: RepoStats }) {
     },
     {
       icon: HardDriveDownload,
-      label: "Total downloads",
+      label: "Downloads",
       value: stats.fetchedAt ? formatCount(stats.downloads) : "—",
-      href: `${GITHUB_REPO}/releases`,
+      href: RELEASES_URL,
     },
     {
       icon: Star,
@@ -520,27 +537,61 @@ function StatsStrip({ stats }: { stats: RepoStats }) {
   ];
 
   return (
-    <div
-      className="mx-auto mt-14 grid max-w-3xl grid-cols-2 gap-3 animate-fade-in-up sm:grid-cols-4"
-      style={{ animationDelay: "400ms" }}
-    >
-      {items.map((item) => (
-        <a
-          key={item.label}
-          href={item.href}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="group glass-card rounded-2xl px-4 py-4 text-center transition-all hover:scale-[1.02] hover:shadow-lg hover:shadow-brand/10"
-        >
-          <item.icon className="mx-auto h-4 w-4 text-brand/70 transition-colors group-hover:text-brand" />
-          <p className="mt-2 text-xl font-bold tabular-nums sm:text-2xl">
-            {item.value}
-          </p>
-          <p className="mt-0.5 text-[11px] uppercase tracking-wider text-muted sm:text-xs">
-            {item.label}
-          </p>
-        </a>
-      ))}
+    <div className="relative border-y border-[var(--hair)]">
+      <div className="mx-auto grid max-w-6xl grid-cols-2 divide-x divide-[var(--hair)] px-4 sm:grid-cols-4 sm:px-6">
+        {items.map((item, i) => (
+          <a
+            key={item.label}
+            href={item.href}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={`group flex items-baseline justify-between gap-3 px-3 py-5 transition-colors hover:bg-[var(--hair)] sm:px-5 ${
+              i === 0 ? "pl-0 sm:pl-0" : ""
+            }`}
+          >
+            <span className="min-w-0">
+              <span className="kicker block truncate">{item.label}</span>
+              <span className="mt-2 block text-xl font-semibold tabular-nums tracking-tight sm:text-2xl">
+                {item.value}
+              </span>
+            </span>
+            <item.icon className="h-4 w-4 shrink-0 text-muted transition-colors group-hover:text-brand" />
+          </a>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Ticker() {
+  const words = [
+    "Multi-server streaming",
+    "Shared watchlist",
+    "Continue watching",
+    "Voice search",
+    "Trailer feed",
+    "Offline downloads",
+    "Android TV",
+    "Windows desktop",
+  ];
+  return (
+    <div className="relative overflow-hidden border-b border-[var(--hair)] py-3.5">
+      <div className="pointer-events-none absolute inset-y-0 left-0 z-10 w-24 bg-gradient-to-r from-background to-transparent" />
+      <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-24 bg-gradient-to-l from-background to-transparent" />
+      <div className="flex w-max animate-marquee items-center">
+        {[0, 1].map((copy) => (
+          <div key={copy} className="flex items-center">
+            {words.map((w) => (
+              <span key={`${copy}-${w}`} className="flex items-center">
+                <span className="px-6 font-mono text-[11px] uppercase tracking-[0.18em] text-muted">
+                  {w}
+                </span>
+                <span className="h-1 w-1 rounded-full bg-brand/60" />
+              </span>
+            ))}
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
@@ -549,91 +600,136 @@ const FEATURES = [
   {
     icon: MonitorPlay,
     title: "Multi-server streaming",
-    desc: "Switch between VixSrc, VidLink, Viduki, and more servers without restarting playback.",
-    gradient: "from-red-500/20 to-orange-500/20",
+    desc: "Switch between servers without restarting playback. Parallel racing picks the fastest healthy source.",
   },
   {
     icon: RefreshCw,
     title: "One library everywhere",
-    desc: "Watchlist, watch history, and continue-watching sync in real time across phone, Android TV, and Windows. Deletions and clear-all follow you too.",
-    gradient: "from-blue-500/20 to-cyan-500/20",
+    desc: "Watchlist, history, and continue-watching sync in real time across phone, TV, and Windows — deletions too.",
   },
   {
     icon: MonitorPlay,
     title: "Native Windows app",
-    desc: "A proper desktop player with mpv-powered playback, offline downloads, and the same synced library as mobile and TV.",
-    gradient: "from-sky-500/20 to-blue-500/20",
+    desc: "A proper desktop player with mpv-powered playback, offline downloads, and the same synced library.",
   },
   {
     icon: Tv,
-    title: "TV Library & history",
-    desc: "Watchlist and watch history live together in a D-pad-friendly Library with reliable focus and one-tap resume.",
-    gradient: "from-cyan-500/20 to-teal-500/20",
+    title: "TV library & history",
+    desc: "A D-pad-friendly library with reliable focus rings and one-tap resume on any Android TV device.",
+  },
+  {
+    icon: Film,
+    title: "Swipeable trailer feed",
+    desc: "A full-screen feed built from what you watch. Swipe up, scrub the bar, tap through to the title.",
   },
   {
     icon: Zap,
     title: "Fast & lightweight",
-    desc: "Parallel server racing, pre-flight validation, and memory-pressure handling for smooth playback.",
-    gradient: "from-yellow-500/20 to-amber-500/20",
-  },
-  {
-    icon: Shield,
-    title: "Your account, your data",
-    desc: "Sign in with email or device code. Your watchlist, history, and downloads stay private to your profile.",
-    gradient: "from-green-500/20 to-emerald-500/20",
+    desc: "Pre-flight validation and memory-pressure handling keep playback smooth on modest hardware.",
   },
   {
     icon: Sparkles,
     title: "Voice search",
     desc: "Find movies and series hands-free with built-in voice search and smart query parsing.",
-    gradient: "from-purple-500/20 to-pink-500/20",
   },
   {
     icon: Play,
     title: "Continue watching",
-    desc: "Pick up right where you left off on any device with per-episode progress and automatic next-episode playback.",
-    gradient: "from-indigo-500/20 to-violet-500/20",
+    desc: "Per-episode progress and automatic next-episode playback, synced the moment you pause.",
   },
   {
-    icon: Film,
-    title: "Swipeable trailers feed",
-    desc: "A full-screen, TikTok-style trailer feed built from what you watch. Swipe up for the next one, scrub the progress bar, and tap through to the title.",
-    gradient: "from-rose-500/20 to-red-500/20",
+    icon: Shield,
+    title: "Your account, your data",
+    desc: "Email or device-code sign-in. Your watchlist, history, and downloads stay private to your profile.",
   },
 ];
 
+function SectionHead({
+  index,
+  label,
+  title,
+  children,
+  align = "left",
+}: {
+  index: string;
+  label: string;
+  title: React.ReactNode;
+  children?: React.ReactNode;
+  align?: "left" | "center";
+}) {
+  return (
+    <div
+      className={
+        align === "center"
+          ? "mx-auto max-w-2xl text-center"
+          : "flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"
+      }
+    >
+      <div className={align === "center" ? "" : "max-w-xl"}>
+        <div
+          className={`flex items-center gap-2.5 ${
+            align === "center" ? "justify-center" : ""
+          }`}
+        >
+          <span className="font-mono text-[11px] text-brand">{index}</span>
+          <span className="h-px w-6 bg-[var(--hair-strong)]" />
+          <span className="kicker">{label}</span>
+        </div>
+        <h2 className="display mt-4 text-3xl sm:text-4xl lg:text-[2.9rem]">
+          {title}
+        </h2>
+      </div>
+      {children && (
+        <p
+          className={`text-sm leading-relaxed text-muted ${
+            align === "center" ? "mx-auto mt-4 max-w-lg" : "max-w-xs sm:text-right"
+          }`}
+        >
+          {children}
+        </p>
+      )}
+    </div>
+  );
+}
+
 function Features() {
   return (
-    <section id="features" className="relative border-t border-border bg-card/30">
-      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,_var(--color-brand)_0%,_transparent_70%)] opacity-[0.03]" />
-      <div className="relative mx-auto max-w-6xl px-4 py-24 sm:px-6 sm:py-32">
-        <RevealDiv className="text-center">
-          <h2 className="text-3xl font-bold tracking-tight sm:text-4xl lg:text-5xl">
-            Built for{" "}
-            <span className="gradient-text-static">watching</span>
-          </h2>
-          <p className="mx-auto mt-4 max-w-lg text-base text-muted sm:text-lg">
+    <section id="features" className="relative">
+      <div className="mx-auto max-w-6xl px-4 py-20 sm:px-6 sm:py-28">
+        <RevealDiv>
+          <SectionHead
+            index="01"
+            label="Capabilities"
+            title={
+              <>
+                Built for{" "}
+                <span className="text-muted">watching,</span> not configuring.
+              </>
+            }
+          >
             Everything you need to stream, nothing you don&apos;t.
-          </p>
+          </SectionHead>
         </RevealDiv>
 
-        <div className="mt-14 grid gap-5 sm:grid-cols-2 lg:grid-cols-3 sm:mt-16">
+        <div className="mt-12 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {FEATURES.map((f, i) => (
-            <RevealDiv key={f.title} delay={i * 80}>
-              <div className="group glass-card relative overflow-hidden rounded-2xl p-6 transition-all duration-500 hover:scale-[1.02] hover:shadow-2xl hover:shadow-black/10 sm:p-7 h-full">
-                {/* Gradient glow on hover */}
-                <div className={`absolute -top-20 -right-20 h-40 w-40 rounded-full bg-gradient-to-br ${f.gradient} blur-3xl opacity-0 transition-opacity duration-500 group-hover:opacity-100`} />
-
-                <div className="relative">
-                  <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-brand/10 to-brand/5 text-brand transition-all duration-300 group-hover:scale-110 group-hover:shadow-lg group-hover:shadow-brand/30">
-                    <f.icon className="h-6 w-6" />
-                  </div>
-                  <h3 className="text-lg font-bold sm:text-xl">{f.title}</h3>
-                  <p className="mt-3 text-sm leading-relaxed text-muted">
-                    {f.desc}
-                  </p>
+            <RevealDiv key={f.title} delay={i * 60}>
+              <TiltCard className="panel panel-hover group h-full overflow-hidden rounded-xl p-5 sm:p-6">
+                <div className="flex items-start justify-between gap-4">
+                  <span className="flex h-10 w-10 items-center justify-center rounded-lg border border-[var(--hair)] bg-[var(--surface)] text-foreground transition-colors group-hover:border-brand/30 group-hover:text-brand">
+                    <f.icon className="h-[18px] w-[18px]" />
+                  </span>
+                  <span className="font-mono text-[10px] tracking-widest text-muted/50">
+                    {String(i + 1).padStart(2, "0")}
+                  </span>
                 </div>
-              </div>
+                <h3 className="mt-5 text-[15px] font-semibold tracking-tight">
+                  {f.title}
+                </h3>
+                <p className="mt-2 text-[13px] leading-relaxed text-muted">
+                  {f.desc}
+                </p>
+              </TiltCard>
             </RevealDiv>
           ))}
         </div>
@@ -644,7 +740,7 @@ function Features() {
 
 const SCREENSHOTS = [
   { src: "/screenshots/Home_Screen.jpg", alt: "Home screen" },
-  { src: "/screenshots/Login-Signup_Screen.jpg", alt: "Login & Signup" },
+  { src: "/screenshots/Login-Signup_Screen.jpg", alt: "Login & signup" },
   { src: "/screenshots/Search_Screen1.jpg", alt: "Search" },
   { src: "/screenshots/Search_Screen2.jpg", alt: "Search results" },
   { src: "/screenshots/Watchlist_Screen.jpg", alt: "Watchlist" },
@@ -653,58 +749,98 @@ const SCREENSHOTS = [
 
 function Screenshots() {
   return (
-    <section id="screenshots" className="relative border-t border-border overflow-hidden">
-      <div className="absolute inset-0 bg-gradient-to-b from-transparent via-brand/[0.02] to-transparent" />
-      <div className="relative mx-auto max-w-6xl px-4 py-24 sm:px-6 sm:py-32">
-        <RevealDiv className="text-center">
-          <h2 className="text-3xl font-bold tracking-tight sm:text-4xl lg:text-5xl">
-            See it in{" "}
-            <span className="gradient-text-static">action</span>
-          </h2>
-          <p className="mx-auto mt-4 max-w-lg text-base text-muted sm:text-lg">
-            A clean, modern interface designed for browsing and watching.
-          </p>
+    <section
+      id="screenshots"
+      className="relative overflow-hidden border-y border-[var(--hair)] bg-[var(--surface)]"
+    >
+      <div className="pointer-events-none absolute inset-0 grid-lines opacity-40" />
+      <div className="relative mx-auto max-w-6xl px-4 py-20 sm:px-6 sm:py-28">
+        <RevealDiv>
+          <SectionHead
+            index="02"
+            label="Interface"
+            title={
+              <>
+                Dark, quiet, <span className="text-muted">fast.</span>
+              </>
+            }
+          >
+            A compact interface designed for browsing with a remote or a thumb.
+          </SectionHead>
         </RevealDiv>
 
-        <div className="mt-14 flex gap-6 overflow-x-auto pb-6 pt-4 snap-x snap-mandatory scrollbar-hide sm:mt-16">
+        <div className="mt-12 flex snap-x snap-mandatory gap-5 overflow-x-auto pb-4 scrollbar-hide">
           {SCREENSHOTS.map((s, i) => (
             <RevealDiv
               key={s.src}
-              delay={i * 100}
-              className="shrink-0 snap-center"
+              delay={i * 70}
+              className="w-[168px] shrink-0 snap-center sm:w-[200px] lg:w-[220px]"
             >
-              <div className="group relative">
-                {/* Phone frame */}
-                <div className="phone-mockup relative w-[200px] sm:w-[240px] lg:w-[280px]">
-                  {/* Glow behind phone */}
-                  <div className="absolute -inset-4 rounded-[2.5rem] bg-brand/10 blur-2xl opacity-0 transition-opacity duration-500 group-hover:opacity-100" />
-
-                  {/* Phone bezel */}
-                  <div className="relative rounded-[2rem] border-[3px] border-zinc-800 bg-zinc-900 p-1 shadow-2xl">
-                    {/* Notch */}
-                    <div className="absolute top-0 left-1/2 -translate-x-1/2 z-10 h-5 w-20 rounded-b-2xl bg-zinc-800" />
-
-                    {/* Screen */}
-                    <div className="overflow-hidden rounded-[1.5rem]">
-                      <img
-                        src={s.src}
-                        alt={s.alt}
-                        className="w-full object-cover transition-transform duration-700 group-hover:scale-105"
-                      />
-                    </div>
-                  </div>
+              <div className="group">
+                <div className="transition-transform duration-500 group-hover:-translate-y-1.5">
+                  <PhoneShot src={s.src} alt={s.alt} />
                 </div>
-
-                {/* Label */}
-                <p className="mt-4 text-center text-sm font-medium text-muted transition-colors group-hover:text-foreground">
-                  {s.alt}
-                </p>
+                <div className="mt-3 flex items-center justify-between gap-2">
+                  <p className="truncate text-xs text-muted transition-colors group-hover:text-foreground">
+                    {s.alt}
+                  </p>
+                  <span className="font-mono text-[10px] text-muted/50">
+                    0{i + 1}
+                  </span>
+                </div>
               </div>
             </RevealDiv>
           ))}
         </div>
       </div>
     </section>
+  );
+}
+
+function DeviceRow({
+  href,
+  title,
+  desc,
+  icon: Icon,
+  recommended = false,
+}: {
+  href: string;
+  title: string;
+  desc: string;
+  icon: React.ElementType;
+  recommended?: boolean;
+}) {
+  return (
+    <a
+      href={href}
+      className={`group flex items-center gap-3 rounded-lg border p-3 transition-colors ${
+        recommended
+          ? "border-brand/30 bg-brand/[0.06] hover:border-brand/50"
+          : "border-[var(--hair)] bg-[var(--surface)] hover:border-[var(--hair-strong)]"
+      }`}
+    >
+      <span
+        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-md ${
+          recommended ? "bg-brand/12 text-brand" : "border border-[var(--hair)] text-muted"
+        }`}
+      >
+        <Icon className="h-4 w-4" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="flex items-center gap-2">
+          <span className="truncate text-[13px] font-medium">{title}</span>
+          {recommended && (
+            <span className="shrink-0 rounded border border-brand/20 bg-brand/10 px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-wider text-brand">
+              Recommended
+            </span>
+          )}
+        </span>
+        <span className="mt-0.5 block truncate text-[11px] text-muted">
+          {desc}
+        </span>
+      </span>
+      <Download className="h-4 w-4 shrink-0 text-muted transition-colors group-hover:text-brand" />
+    </a>
   );
 }
 
@@ -734,205 +870,159 @@ function DownloadSection({
   }, [dialogOpen, closeDialog]);
 
   return (
-    <section id="download" className="relative border-t border-border overflow-hidden">
-      {/* Animated gradient background */}
-      <div className="absolute inset-0 bg-gradient-to-br from-brand/[0.06] via-transparent to-brand/[0.04] animate-mesh-gradient" style={{ backgroundSize: "300% 300%" }} />
+    <section id="download" className="relative overflow-hidden">
+      <div className="mx-auto max-w-6xl px-4 py-20 sm:px-6 sm:py-28">
+        <RevealDiv>
+          <div className="panel relative overflow-hidden rounded-2xl">
+            <div className="pointer-events-none absolute inset-0 grid-lines opacity-50" />
+            <div className="pointer-events-none absolute -right-20 -top-24 h-64 w-64 rounded-full bg-brand/15 blur-[100px]" />
 
-      {/* Floating orbs */}
-      <div className="absolute top-20 left-10 h-40 w-40 rounded-full bg-brand/10 blur-[80px] animate-float" />
-      <div className="absolute bottom-20 right-10 h-32 w-32 rounded-full bg-brand/10 blur-[60px] animate-float-reverse" />
+            <div className="relative grid gap-10 p-6 sm:p-10 lg:grid-cols-[1.1fr_0.9fr] lg:p-14">
+              <div>
+                <div className="flex items-center gap-2.5">
+                  <span className="font-mono text-[11px] text-brand">03</span>
+                  <span className="h-px w-6 bg-[var(--hair-strong)]" />
+                  <span className="kicker">Install</span>
+                </div>
+                <h2 className="display mt-4 text-3xl sm:text-4xl lg:text-5xl">
+                  Get MaxStream
+                </h2>
+                <p className="mt-4 max-w-md text-sm leading-relaxed text-muted">
+                  Free for Android phones, Android TV, and Windows. Open-source
+                  on GitHub — no accounts required to browse, no ads anywhere.
+                </p>
+                <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:items-center">
+                  <button
+                    onClick={() => setDialogOpen(true)}
+                    className="group inline-flex items-center justify-center gap-2 rounded-lg bg-brand px-5 py-3 text-sm font-medium text-white transition-transform hover:-translate-y-0.5"
+                  >
+                    <Download className="h-4 w-4" />
+                    Choose your build
+                    <ChevronRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+                  </button>
+                  <a
+                    href={RELEASES_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2 rounded-lg px-2 py-3 text-sm text-muted transition-colors hover:text-foreground"
+                  >
+                    <Tag className="h-4 w-4" />
+                    {version ? `What's new in v${version}` : "Release notes"}
+                    <ExternalLink className="h-3.5 w-3.5" />
+                  </a>
+                </div>
+              </div>
 
-      <div className="relative mx-auto max-w-6xl px-4 py-24 sm:px-6 sm:py-32">
-        <RevealDiv className="text-center">
-          <h2 className="text-3xl font-bold tracking-tight sm:text-4xl lg:text-5xl">
-            Download{" "}
-            <span className="gradient-text-static">MaxStream</span>
-          </h2>
-          <p className="mx-auto mt-4 max-w-lg text-base text-muted sm:text-lg">
-            Free for Android phones, Android TV, and Windows. Open-source on
-            GitHub.
-          </p>
-          <a
-            href={RELEASES_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="mt-5 inline-flex items-center gap-2 text-sm text-muted transition-colors hover:text-brand"
-          >
-            <Tag className="h-4 w-4" />
-            {version ? `What's new in v${version}` : "Release notes"}
-            <ExternalLink className="h-3.5 w-3.5" />
-          </a>
-        </RevealDiv>
-
-        <RevealDiv delay={200} className="mt-14 flex justify-center sm:mt-16">
-          <button
-            onClick={() => setDialogOpen(true)}
-            className="group relative flex items-center justify-center gap-3 rounded-full bg-brand px-10 py-5 text-base font-semibold text-white transition-all hover:bg-brand-dark hover:shadow-2xl hover:shadow-brand/30 sm:text-lg"
-          >
-            <div className="absolute inset-0 rounded-full animate-glow-ring" />
-            <Download className="h-5 w-5" />
-            Download for Android, Android TV & Windows
-            <ChevronRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
-          </button>
+              <div className="space-y-2 self-center">
+                {[
+                  { icon: Smartphone, label: "Android", meta: "APK · 3 ABIs" },
+                  { icon: Tv, label: "Android TV", meta: "Universal APK" },
+                  { icon: MonitorPlay, label: "Windows", meta: "MSI / EXE" },
+                ].map((d) => (
+                  <div
+                    key={d.label}
+                    className="flex items-center justify-between gap-3 rounded-lg border border-[var(--hair)] px-4 py-3"
+                  >
+                    <span className="flex items-center gap-3 text-sm">
+                      <d.icon className="h-4 w-4 text-muted" />
+                      {d.label}
+                    </span>
+                    <span className="font-mono text-[10px] uppercase tracking-wider text-muted">
+                      {d.meta}
+                    </span>
+                  </div>
+                ))}
+                <p className="pt-1 text-center font-mono text-[10px] uppercase tracking-wider text-muted/60">
+                  {version ? `Current release v${version}` : "Open source · MIT"}
+                </p>
+              </div>
+            </div>
+          </div>
         </RevealDiv>
       </div>
 
-      {/* Dialog */}
       {dialogOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm animate-fade-in-scale"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
           onClick={closeDialog}
         >
           <div
             role="dialog"
             aria-modal="true"
             aria-labelledby="download-dialog-title"
-            className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-3xl border border-border/50 bg-background shadow-2xl animate-fade-in-up"
+            className="animate-raise max-h-[88vh] w-full max-w-md overflow-y-auto rounded-xl border border-[var(--hair)] bg-background shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            {/* Dialog header with gradient */}
-            <div className="relative border-b border-border/50 px-6 py-5">
-              <div className="absolute inset-0 bg-gradient-to-r from-brand/5 via-transparent to-brand/5" />
-              <div className="relative flex items-center justify-between">
-                <div>
-                  <h3 id="download-dialog-title" className="text-lg font-bold">
-                    Choose your download
-                    <span className="ml-2 rounded-full bg-brand/10 px-2 py-0.5 align-middle text-[10px] font-bold uppercase text-brand">
-                      {version ? `v${version}` : "Latest"}
-                    </span>
-                  </h3>
-                  <p className="mt-0.5 text-xs text-muted">Select the build for your device</p>
-                </div>
-                <button
-                  onClick={closeDialog}
-                  aria-label="Close"
-                  className="rounded-xl p-2 transition-colors hover:bg-border/50"
-                >
-                  <X className="h-5 w-5" />
-                </button>
+            <div className="flex items-start justify-between border-b border-[var(--hair)] px-5 py-4">
+              <div>
+                <h3 id="download-dialog-title" className="text-base font-semibold">
+                  Choose your download
+                </h3>
+                <p className="mt-0.5 font-mono text-[10px] uppercase tracking-wider text-muted">
+                  {version ? `Release v${version}` : "Latest release"}
+                </p>
               </div>
+              <button
+                onClick={closeDialog}
+                aria-label="Close"
+                className="-mr-1 rounded-lg p-2 text-muted transition-colors hover:bg-[var(--hair)] hover:text-foreground"
+              >
+                <X className="h-4 w-4" />
+              </button>
             </div>
 
-            <div className="px-6 py-5 space-y-5">
-              {/* Mobile section */}
+            <div className="space-y-5 px-5 py-5">
               <div>
-                <p className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted">
-                  <Smartphone className="h-3.5 w-3.5" />
-                  Mobile
-                </p>
+                <p className="kicker mb-2.5">Mobile</p>
                 <div className="space-y-2">
-                  {[
-                    {
-                      href: MOBILE_APK_ARM64,
-                      arch: "arm64-v8a",
-                      desc: "Samsung S7+, Pixel, OnePlus, Xiaomi, most phones 2017+",
-                      recommended: true,
-                    },
-                    {
-                      href: MOBILE_APK_ARM32,
-                      arch: "armeabi-v7a",
-                      desc: "Older budget phones: Galaxy J2–J7, Moto E/G, LG K series",
-                      recommended: false,
-                    },
-                    {
-                      href: MOBILE_APK_X86,
-                      arch: "x86_64",
-                      desc: "Emulators (AVD, BlueStacks), ChromeOS, Intel devices",
-                      recommended: false,
-                    },
-                  ].map((item) => (
-                    <a
-                      key={item.arch}
-                      href={item.href}
-                      className={`group flex items-center gap-3 rounded-xl border p-3 transition-all duration-300 hover:scale-[1.01] ${
-                        item.recommended
-                          ? "border-brand/30 bg-brand/5 hover:border-brand/50 hover:shadow-lg hover:shadow-brand/10"
-                          : "border-border bg-card/50 hover:border-border/80 hover:bg-card"
-                      }`}
-                    >
-                      <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition-colors ${
-                        item.recommended
-                          ? "bg-brand/10 text-brand"
-                          : "bg-border/50 text-muted group-hover:bg-brand/10 group-hover:text-brand"
-                      }`}>
-                        <Smartphone className="h-5 w-5" />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2">
-                          <p className="text-sm font-semibold">{item.arch}</p>
-                          {item.recommended && (
-                            <span className="rounded-full bg-brand/10 px-2 py-0.5 text-[10px] font-bold text-brand uppercase">
-                              Recommended
-                            </span>
-                          )}
-                        </div>
-                        <p className="mt-0.5 text-xs text-muted truncate">{item.desc}</p>
-                      </div>
-                      <Download className="h-4 w-4 shrink-0 text-muted transition-colors group-hover:text-brand" />
-                    </a>
-                  ))}
+                  <DeviceRow
+                    href={MOBILE_APK_ARM64}
+                    title="arm64-v8a"
+                    desc="Most phones from 2017 onward"
+                    icon={Smartphone}
+                    recommended
+                  />
+                  <DeviceRow
+                    href={MOBILE_APK_ARM32}
+                    title="armeabi-v7a"
+                    desc="Older budget phones"
+                    icon={Smartphone}
+                  />
+                  <DeviceRow
+                    href={MOBILE_APK_X86}
+                    title="x86_64"
+                    desc="Emulators, ChromeOS, Intel devices"
+                    icon={Smartphone}
+                  />
                 </div>
               </div>
 
-              {/* TV section */}
-              <div className="border-t border-border/50 pt-5">
-                <p className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted">
-                  <Tv className="h-3.5 w-3.5" />
-                  TV
-                </p>
-                <a
+              <div className="border-t border-[var(--hair)] pt-4">
+                <p className="kicker mb-2.5">TV</p>
+                <DeviceRow
                   href={TV_APK}
-                  className="group flex items-center gap-3 rounded-xl border border-border bg-card/50 p-3 transition-all duration-300 hover:border-brand/30 hover:bg-card hover:scale-[1.01] hover:shadow-lg hover:shadow-brand/10"
-                >
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-border/50 text-muted transition-colors group-hover:bg-brand/10 group-hover:text-brand">
-                    <Tv className="h-5 w-5" />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-semibold">Universal (all TV devices)</p>
-                    <p className="mt-0.5 text-xs text-muted">Android TV, Fire TV, Chromecast, Nvidia Shield</p>
-                  </div>
-                  <Download className="h-4 w-4 shrink-0 text-muted transition-colors group-hover:text-brand" />
-                </a>
+                  title="Universal"
+                  desc="Android TV, Fire TV, Chromecast, Shield"
+                  icon={Tv}
+                />
               </div>
 
-              {/* Windows section */}
-              <div className="border-t border-border/50 pt-5">
-                <p className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted">
-                  <MonitorPlay className="h-3.5 w-3.5" />
-                  Windows
-                </p>
+              <div className="border-t border-[var(--hair)] pt-4">
+                <p className="kicker mb-2.5">Windows</p>
                 <div className="space-y-2">
-                  <a
+                  <DeviceRow
                     href={WINDOWS_MSI}
-                    className="group flex items-center gap-3 rounded-xl border border-brand/30 bg-brand/5 p-3 transition-all duration-300 hover:border-brand/50 hover:scale-[1.01] hover:shadow-lg hover:shadow-brand/10"
-                  >
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand/10 text-brand">
-                      <MonitorPlay className="h-5 w-5" />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2">
-                        <p className="text-sm font-semibold">Windows 10/11 · 64-bit</p>
-                        <span className="rounded-full bg-brand/10 px-2 py-0.5 text-[10px] font-bold text-brand uppercase">
-                          Recommended
-                        </span>
-                      </div>
-                      <p className="mt-0.5 text-xs text-muted">MSI installer — best for most PCs</p>
-                    </div>
-                    <Download className="h-4 w-4 shrink-0 text-muted transition-colors group-hover:text-brand" />
-                  </a>
-                  <a
+                    title="Windows 10/11 · 64-bit"
+                    desc="MSI installer — best for most PCs"
+                    icon={MonitorPlay}
+                    recommended
+                  />
+                  <DeviceRow
                     href={WINDOWS_EXE}
-                    className="group flex items-center gap-3 rounded-xl border border-border bg-card/50 p-3 transition-all duration-300 hover:border-brand/30 hover:bg-card hover:scale-[1.01] hover:shadow-lg hover:shadow-brand/10"
-                  >
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-border/50 text-muted transition-colors group-hover:bg-brand/10 group-hover:text-brand">
-                      <MonitorPlay className="h-5 w-5" />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-semibold">Windows EXE installer</p>
-                      <p className="mt-0.5 text-xs text-muted">Single-file setup — the same full desktop app</p>
-                    </div>
-                    <Download className="h-4 w-4 shrink-0 text-muted transition-colors group-hover:text-brand" />
-                  </a>
+                    title="Windows EXE installer"
+                    desc="Single-file setup, same desktop app"
+                    icon={MonitorPlay}
+                  />
                 </div>
               </div>
             </div>
@@ -978,67 +1068,71 @@ function FAQ() {
   const [openIndex, setOpenIndex] = useState<number | null>(null);
 
   return (
-    <section id="faq" className="relative border-t border-border">
-      <div className="absolute inset-0 bg-gradient-to-b from-transparent via-brand/[0.02] to-transparent" />
-      <div className="relative mx-auto max-w-3xl px-4 py-24 sm:px-6 sm:py-32">
-        <RevealDiv className="text-center">
-          <h2 className="text-3xl font-bold tracking-tight sm:text-4xl lg:text-5xl">
-            Frequently asked{" "}
-            <span className="gradient-text-static">questions</span>
-          </h2>
-        </RevealDiv>
+    <section id="faq" className="relative border-t border-[var(--hair)]">
+      <div className="mx-auto max-w-6xl px-4 py-20 sm:px-6 sm:py-28">
+        <div className="grid gap-10 lg:grid-cols-[0.8fr_1.2fr] lg:gap-16">
+          <RevealDiv>
+            <div className="lg:sticky lg:top-24">
+              <div className="flex items-center gap-2.5">
+                <span className="font-mono text-[11px] text-brand">04</span>
+                <span className="h-px w-6 bg-[var(--hair-strong)]" />
+                <span className="kicker">Answers</span>
+              </div>
+              <h2 className="display mt-4 text-3xl sm:text-4xl">
+                Frequently
+                <br />
+                asked <span className="text-muted">questions.</span>
+              </h2>
+              <p className="mt-4 max-w-xs text-sm leading-relaxed text-muted">
+                Still stuck? Open an issue on GitHub and we&apos;ll take a look.
+              </p>
+              <a
+                href={`${GITHUB_REPO}/issues`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-5 inline-flex items-center gap-2 rounded-lg border border-[var(--hair-strong)] px-4 py-2.5 text-sm text-muted transition-colors hover:border-foreground/30 hover:text-foreground"
+              >
+                <ExternalLink className="h-3.5 w-3.5" />
+                Open an issue
+              </a>
+            </div>
+          </RevealDiv>
 
-        <div className="mt-12 space-y-3 sm:mt-16">
-          {FAQ_ITEMS.map((item, i) => {
-            const isOpen = openIndex === i;
-            return (
-              <RevealDiv key={i} delay={i * 60}>
-                <div
-                  className={`group overflow-hidden rounded-2xl border transition-all duration-300 ${
-                    isOpen
-                      ? "border-brand/30 bg-card shadow-lg shadow-brand/5"
-                      : "border-border/50 bg-card/50 hover:border-border hover:bg-card"
-                  }`}
-                >
-                  <button
-                    onClick={() => setOpenIndex(isOpen ? null : i)}
-                    className="flex w-full items-center gap-4 p-5 text-left sm:p-6"
-                  >
-                    {/* Number indicator */}
-                    <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-xs font-bold transition-all ${
-                      isOpen
-                        ? "bg-brand text-white shadow-lg shadow-brand/30"
-                        : "bg-border/50 text-muted group-hover:bg-brand/10 group-hover:text-brand"
-                    }`}>
-                      {i + 1}
-                    </span>
-
-                    <span className="flex-1 text-sm font-semibold sm:text-base">
-                      {item.q}
-                    </span>
-
-                    <ChevronDown
-                      className={`h-4 w-4 shrink-0 text-muted transition-transform duration-300 ${
-                        isOpen ? "rotate-180 text-brand" : ""
-                      }`}
-                    />
-                  </button>
-
-                  <div className={`faq-answer ${isOpen ? "open" : ""}`}>
-                    <div>
-                      <div className="px-5 pb-5 sm:px-6 sm:pb-6">
-                        <div className="ml-12 border-l-2 border-brand/20 pl-4">
-                          <p className="text-sm leading-relaxed text-muted">
-                            {item.a}
-                          </p>
-                        </div>
+          <div className="border-t border-[var(--hair)]">
+            {FAQ_ITEMS.map((item, i) => {
+              const isOpen = openIndex === i;
+              return (
+                <RevealDiv key={i} delay={i * 40}>
+                  <div className="border-b border-[var(--hair)]">
+                    <button
+                      onClick={() => setOpenIndex(isOpen ? null : i)}
+                      className="group flex w-full items-center gap-4 py-4 text-left"
+                      aria-expanded={isOpen}
+                    >
+                      <span className="font-mono text-[10px] text-muted/60">
+                        {String(i + 1).padStart(2, "0")}
+                      </span>
+                      <span className="flex-1 text-sm font-medium sm:text-[15px]">
+                        {item.q}
+                      </span>
+                      <ChevronDown
+                        className={`h-4 w-4 shrink-0 text-muted transition-transform duration-300 ${
+                          isOpen ? "rotate-180 text-brand" : ""
+                        }`}
+                      />
+                    </button>
+                    <div className={`faq-answer ${isOpen ? "open" : ""}`}>
+                      <div>
+                        <p className="pb-5 pl-8 pr-6 text-[13px] leading-relaxed text-muted">
+                          {item.a}
+                        </p>
                       </div>
                     </div>
                   </div>
-                </div>
-              </RevealDiv>
-            );
-          })}
+                </RevealDiv>
+              );
+            })}
+          </div>
         </div>
       </div>
     </section>
@@ -1048,53 +1142,47 @@ function FAQ() {
 function Footer({ stats }: { stats: RepoStats }) {
   const version = stats.version ? `v${stats.version}` : "Latest";
   return (
-    <footer className="relative border-t border-border">
-      {/* Gradient divider */}
-      <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-brand/30 to-transparent" />
-
-      <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16">
-        <div className="grid gap-10 sm:grid-cols-3 sm:gap-8">
-          {/* Brand */}
-          <div className="sm:col-span-1">
+    <footer className="relative overflow-hidden border-t border-[var(--hair)]">
+      <div className="mx-auto max-w-6xl px-4 pb-8 pt-14 sm:px-6">
+        <div className="grid gap-10 sm:grid-cols-[1.4fr_1fr_1fr]">
+          <div>
             <a href="#" className="flex items-center gap-2.5">
-              <img src="/app_icon.png" alt="" className="h-8 w-8 rounded-xl" />
-              <span className="text-lg font-bold">MaxStream</span>
+              <img src="/app_icon.png" alt="" className="h-8 w-8 rounded-lg" />
+              <span className="text-lg font-semibold tracking-tight">
+                MaxStream
+              </span>
             </a>
-            <p className="mt-3 text-sm leading-relaxed text-muted max-w-xs">
-              Free, open-source streaming app for Android, Android TV, and
-              Windows.
+            <p className="mt-3 max-w-xs text-[13px] leading-relaxed text-muted">
+              Free, open-source streaming for Android, Android TV, and Windows.
             </p>
-            <div className="mt-5 flex gap-3">
-              <a
-                href="https://github.com/TeamMaxStream/MaxStream"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex h-9 w-9 items-center justify-center rounded-xl border border-border bg-card text-muted transition-all hover:border-brand/30 hover:text-foreground"
-              >
-                <Code2 className="h-4 w-4" />
-              </a>
-              <a
-                href="https://github.com/TeamMaxStream/MaxStream/releases"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex h-9 w-9 items-center justify-center rounded-xl border border-border bg-card text-muted transition-all hover:border-brand/30 hover:text-foreground"
-              >
-                <ExternalLink className="h-4 w-4" />
-              </a>
+            <div className="mt-5 flex gap-2">
+              {[
+                { href: GITHUB_REPO, icon: Code2, label: "GitHub" },
+                { href: RELEASES_URL, icon: Tag, label: "Releases" },
+                { href: `${GITHUB_REPO}/issues`, icon: ExternalLink, label: "Issues" },
+              ].map((l) => (
+                <a
+                  key={l.label}
+                  href={l.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={l.label}
+                  className="flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--hair)] text-muted transition-colors hover:border-[var(--hair-strong)] hover:text-foreground"
+                >
+                  <l.icon className="h-4 w-4" />
+                </a>
+              ))}
             </div>
           </div>
 
-          {/* Links */}
-          <div className="sm:col-span-1">
-            <h4 className="text-sm font-semibold uppercase tracking-wider text-muted">
-              Product
-            </h4>
+          <div>
+            <h4 className="kicker">Product</h4>
             <div className="mt-4 space-y-2.5">
               {NAV_LINKS.map((l) => (
                 <a
                   key={l.href}
                   href={l.href}
-                  className="block text-sm text-muted transition-colors hover:text-foreground"
+                  className="block text-[13px] text-muted transition-colors hover:text-foreground"
                 >
                   {l.label}
                 </a>
@@ -1102,55 +1190,49 @@ function Footer({ stats }: { stats: RepoStats }) {
             </div>
           </div>
 
-          <div className="sm:col-span-1">
-            <h4 className="text-sm font-semibold uppercase tracking-wider text-muted">
-              Resources
-            </h4>
+          <div>
+            <h4 className="kicker">Resources</h4>
             <div className="mt-4 space-y-2.5">
               <a
-                href="https://github.com/TeamMaxStream/MaxStream"
+                href={GITHUB_REPO}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center gap-2 text-sm text-muted transition-colors hover:text-foreground"
+                className="block text-[13px] text-muted transition-colors hover:text-foreground"
               >
-                <Code2 className="h-3.5 w-3.5" />
-                Source Code
+                Source code
               </a>
               <a
                 href={RELEASES_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center gap-2 text-sm text-muted transition-colors hover:text-foreground"
+                className="block text-[13px] text-muted transition-colors hover:text-foreground"
               >
-                <Tag className="h-3.5 w-3.5" />
                 Release {version}
               </a>
               <Link
                 href="/status"
-                className="flex items-center gap-2 text-sm text-muted transition-colors hover:text-foreground"
+                className="flex items-center gap-1.5 text-[13px] text-muted transition-colors hover:text-foreground"
               >
                 <Activity className="h-3.5 w-3.5" />
-                Server Status
+                Server status
               </Link>
               <a
-                href="https://github.com/TeamMaxStream/MaxStream/issues"
+                href={`${GITHUB_REPO}/issues`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center gap-2 text-sm text-muted transition-colors hover:text-foreground"
+                className="block text-[13px] text-muted transition-colors hover:text-foreground"
               >
-                <ExternalLink className="h-3.5 w-3.5" />
-                Report Issue
+                Report an issue
               </a>
             </div>
           </div>
         </div>
 
-        {/* Bottom bar */}
-        <div className="mt-12 flex flex-col items-center justify-between gap-4 border-t border-border/50 pt-8 sm:flex-row">
-          <p className="text-xs text-muted">
-            &copy; {new Date().getFullYear()} MaxStream. Open-source under MIT License.
+        <div className="mt-12 flex flex-col items-start justify-between gap-4 border-t border-[var(--hair)] pt-6 sm:flex-row sm:items-center">
+          <p className="font-mono text-[10px] uppercase tracking-wider text-muted">
+            &copy; {new Date().getFullYear()} MaxStream · MIT License
           </p>
-          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-xs text-muted">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 font-mono text-[10px] uppercase tracking-wider text-muted">
             <span className="inline-flex items-center gap-1.5">
               <HardDriveDownload className="h-3.5 w-3.5" />
               {formatCount(stats.downloads)} downloads
@@ -1159,19 +1241,27 @@ function Footer({ stats }: { stats: RepoStats }) {
               <Star className="h-3.5 w-3.5" />
               {formatCount(stats.stars)} stars
             </span>
-            {/* The real state lives on /status; never claim it from here. */}
             <Link
               href="/status"
               className="inline-flex items-center gap-1.5 transition-colors hover:text-foreground"
             >
               <span className="relative flex h-1.5 w-1.5">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-brand opacity-75" />
-                <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-brand" />
+                <span className="absolute inline-flex h-full w-full animate-ping-soft rounded-full bg-emerald-400" />
+                <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-400" />
               </span>
-              Live server status
+              Live status
             </Link>
           </div>
         </div>
+      </div>
+
+      <div
+        aria-hidden
+        className="pointer-events-none select-none overflow-hidden px-4 sm:px-6"
+      >
+        <p className="display -mb-4 text-[18vw] leading-none text-foreground/[0.035] sm:-mb-8">
+          MAXSTREAM
+        </p>
       </div>
     </footer>
   );

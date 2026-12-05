@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { getHealth } from "@/lib/health";
-import StatusContent from "./status-content";
+import StatusContent, { StatusSkeleton } from "./status-content";
 
-// Rendered per request (like the home page) so the HTML always carries the
-// latest snapshot; lib/health caches the upstream call for two minutes, so
-// this is a cache lookup rather than a worker round-trip.
+// Rendered per request so the HTML always carries the latest snapshot; the
+// shell is streamed first and the data fills in behind it.
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
@@ -14,9 +14,17 @@ export const metadata: Metadata = {
   alternates: { canonical: "/status" },
 };
 
-export default async function StatusPage() {
-  // Fetched on the server so the first paint already contains real data instead
-  // of empty skeletons waiting on a cross-origin request from the browser.
+async function HealthData() {
+  // lib/health never throws: on failure it serves the last good snapshot (or
+  // null, and the client retries), so this can't hold the page hostage.
   const initial = await getHealth();
   return <StatusContent initial={initial} />;
+}
+
+export default function StatusPage() {
+  return (
+    <Suspense fallback={<StatusSkeleton />}>
+      <HealthData />
+    </Suspense>
+  );
 }
