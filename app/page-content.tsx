@@ -28,6 +28,7 @@ import {
   HardDriveDownload,
   Film,
 } from "lucide-react";
+import Link from "next/link";
 import { useTheme } from "@/components/theme-provider";
 import type { RepoStats } from "@/lib/github";
 import { useRepoStats, formatCount } from "@/lib/use-repo-stats";
@@ -254,12 +255,12 @@ function Navbar({
               {l.label}
             </a>
           ))}
-          <a
+          <Link
             href="/status"
             className="rounded-xl px-4 py-2 text-sm text-muted transition-all hover:bg-border/50 hover:text-foreground"
           >
             Status
-          </a>
+          </Link>
         </div>
 
         <div className="flex items-center gap-2">
@@ -353,14 +354,14 @@ function Sidebar({
             <ExternalLink className="h-4 w-4" />
             Releases
           </a>
-          <a
+          <Link
             href="/status"
             onClick={onClose}
             className="flex items-center gap-3 rounded-xl px-4 py-3 text-sm text-muted transition-all hover:bg-border/50 hover:text-foreground"
           >
             <Activity className="h-4 w-4" />
             Server Status
-          </a>
+          </Link>
         </div>
       </nav>
 
@@ -1124,13 +1125,13 @@ function Footer({ stats }: { stats: RepoStats }) {
                 <Tag className="h-3.5 w-3.5" />
                 Release {version}
               </a>
-              <a
+              <Link
                 href="/status"
                 className="flex items-center gap-2 text-sm text-muted transition-colors hover:text-foreground"
               >
                 <Activity className="h-3.5 w-3.5" />
                 Server Status
-              </a>
+              </Link>
               <a
                 href="https://github.com/TeamMaxStream/MaxStream/issues"
                 target="_blank"
@@ -1159,7 +1160,7 @@ function Footer({ stats }: { stats: RepoStats }) {
               {formatCount(stats.stars)} stars
             </span>
             {/* The real state lives on /status; never claim it from here. */}
-            <a
+            <Link
               href="/status"
               className="inline-flex items-center gap-1.5 transition-colors hover:text-foreground"
             >
@@ -1168,7 +1169,7 @@ function Footer({ stats }: { stats: RepoStats }) {
                 <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-brand" />
               </span>
               Live server status
-            </a>
+            </Link>
           </div>
         </div>
       </div>

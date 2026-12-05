@@ -263,6 +263,28 @@ body {
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.12), 0 0 40px rgba(197, 6, 6, 0.05);
 }
 
+/* 3D tilt for status cards and tiles */
+.card-3d {
+  transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1),
+    box-shadow 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+
+.card-3d:hover {
+  transform: perspective(900px) rotateY(-4deg) rotateX(2.5deg)
+    translateY(-3px);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.15), 0 0 30px rgba(197, 6, 6, 0.08);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card-3d,
+  .card-3d:hover {
+    transform: none;
+    transition: none;
+  }
+}
+
 /* Phone mockup */
 .phone-mockup {
   position: relative;
