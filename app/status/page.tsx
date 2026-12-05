@@ -7,6 +7,10 @@ import StatusContent, { StatusSkeleton } from "./status-content";
 // shell is streamed first and the data fills in behind it.
 export const dynamic = "force-dynamic";
 
+// The health worker probes every provider and can take ~10s when one hangs;
+// allow the streamed render to finish instead of being cut off mid-response.
+export const maxDuration = 30;
+
 export const metadata: Metadata = {
   title: "Server Status — MaxStream",
   description:

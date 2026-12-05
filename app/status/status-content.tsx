@@ -58,34 +58,61 @@ export default function StatusContent({
   const [data, setData] = useState<HealthData | null>(initial);
   const [loading, setLoading] = useState(!initial);
   const [error, setError] = useState<string | null>(null);
+  const [stale, setStale] = useState(false);
   const [activeTab, setActiveTab] = useState<"servers" | "extractors">("servers");
   const [filter, setFilter] = useState<"all" | "healthy" | "unhealthy">("all");
   const [search, setSearch] = useState("");
   const [countdown, setCountdown] = useState(REFRESH_SECONDS);
   const inFlight = useRef(false);
+  const hasData = useRef(Boolean(initial));
+  const retryTimer = useRef<number | null>(null);
 
   const fetchHealth = useCallback(async () => {
     if (inFlight.current) return;
     inFlight.current = true;
     setLoading(true);
-    setError(null);
     try {
       // Same-origin proxy: no CORS handshake with the worker and the server's
       // cache absorbs bursts of visitors.
       const res = await fetch("/api/health", { cache: "no-store" });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      if (!res.ok) throw new Error(`status ${res.status}`);
       const json = (await res.json()) as HealthData;
       setData(json);
+      hasData.current = true;
+      // The route still returns a snapshot when the worker is slow, flagged so
+      // the UI can say the numbers aren't live rather than pretending all is well.
+      setStale(res.headers.get("x-health-stale") === "1");
+      setError(null);
       setCountdown(REFRESH_SECONDS);
-    } catch (e) {
-      // Keep the last good snapshot on screen; the banner explains staleness.
-      setError(
-        e instanceof Error && e.message ? e.message : "Failed to fetch status",
-      );
+      if (retryTimer.current !== null) {
+        window.clearTimeout(retryTimer.current);
+        retryTimer.current = null;
+      }
+    } catch {
+      // Never surface a raw gateway code: a slow upstream is not a broken site.
+      // With a snapshot on screen this is just a quiet staleness note; only a
+      // cold page shows a banner, and it retries on its own.
+      setStale(true);
+      if (!hasData.current) {
+        setError("Live status check is unavailable right now. Retrying shortly.");
+        if (retryTimer.current === null) {
+          retryTimer.current = window.setTimeout(() => {
+            retryTimer.current = null;
+            fetchHealth();
+          }, 15_000);
+        }
+      }
     } finally {
       inFlight.current = false;
       setLoading(false);
     }
+  }, []);
+
+  // Don't leave a pending retry behind when the page unmounts.
+  useEffect(() => {
+    return () => {
+      if (retryTimer.current !== null) window.clearTimeout(retryTimer.current);
+    };
   }, []);
 
   // The server already supplied a snapshot; only a cold client needs to fetch.
@@ -377,11 +404,18 @@ export default function StatusContent({
           </div>
         </div>
 
+        {stale && data && !error && (
+          <div className="mt-5 flex items-center gap-2.5 rounded-lg border border-amber-500/25 bg-amber-500/[0.06] px-4 py-2.5 text-[12px] text-amber-400">
+            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-400" />
+            Showing the last successful check{data.timestamp ? ` from ${new Date(data.timestamp).toLocaleTimeString()}` : ""} — the live probe is temporarily slow.
+          </div>
+        )}
+
         {error && (
           <div className="mt-5 flex flex-col items-center gap-3 rounded-lg border border-red-500/25 bg-red-500/[0.06] p-4 text-center text-[13px] text-red-400 sm:flex-row sm:justify-between sm:text-left">
             <span>
               {error}
-              {data && " — showing the last successful check."}
+              {data && " Showing the last successful check."}
             </span>
             <button
               onClick={fetchHealth}
