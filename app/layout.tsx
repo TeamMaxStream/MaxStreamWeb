@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/components/theme-provider";
+import WaterLayer from "@/components/water-layer";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -71,7 +72,11 @@ export default function RootLayout({
     >
       <body className="min-h-screen bg-background text-foreground font-sans antialiased">
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
-        <ThemeProvider>{children}</ThemeProvider>
+        {/* Ambient water sits behind the page; content stacks above it. */}
+        <WaterLayer />
+        <div className="relative z-10">
+          <ThemeProvider>{children}</ThemeProvider>
+        </div>
       </body>
     </html>
   );
