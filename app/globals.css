@@ -48,6 +48,12 @@ html {
   scroll-behavior: smooth;
   /* Keep the scroll position stable while below-the-fold reveals animate in. */
   overflow-anchor: none;
+  /* Anchor targets clear the sticky header. */
+  scroll-padding-top: 5rem;
+}
+
+section[id] {
+  scroll-margin-top: 5rem;
 }
 
 body {
@@ -109,8 +115,24 @@ body {
 }
 
 @keyframes marquee {
-  from { transform: translateX(0); }
-  to { transform: translateX(-50%); }
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(-50%, 0, 0); }
+}
+
+/* Scroll-linked drift: runs on the compositor, no JS listeners. */
+@keyframes drift-up {
+  from { transform: translate3d(0, 30px, 0); }
+  to { transform: translate3d(0, -30px, 0); }
+}
+
+@keyframes drift-x {
+  from { transform: translate3d(-14px, 0, 0); }
+  to { transform: translate3d(14px, 0, 0); }
+}
+
+@keyframes line-draw {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
 }
 
 @keyframes ping-soft {
@@ -231,17 +253,15 @@ body {
   mask-image: radial-gradient(ellipse 85% 70% at 50% 45%, #000 20%, transparent 78%);
 }
 
-.noise-overlay {
-  position: relative;
-}
-
+/* Fixed instead of a 10,000px-tall layer: one viewport-sized raster that the
+   compositor reuses while scrolling. */
 .noise-overlay::after {
   content: "";
-  position: absolute;
+  position: fixed;
   inset: 0;
   z-index: 1;
   pointer-events: none;
-  opacity: 0.028;
+  opacity: 0.022;
   background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
@@ -263,13 +283,18 @@ body {
 
 .tilt-3d {
   transform-style: preserve-3d;
-  will-change: transform;
+  backface-visibility: hidden;
   transform:
     perspective(900px)
     rotateX(var(--rx, 0deg))
     rotateY(var(--ry, 0deg))
-    translateY(var(--ty, 0px));
-  transition: transform 0.5s cubic-bezier(0.2, 0.7, 0.2, 1);
+    translate3d(0, var(--ty, 0px), 0);
+  transition: transform 0.55s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Hint the compositor only while the pointer is actually on the card. */
+.tilt-3d:hover {
+  will-change: transform;
 }
 
 /* Cursor-follow sheen used by TiltCard. */
@@ -296,15 +321,15 @@ body {
 
 .reveal {
   opacity: 0;
-  transform: translateY(26px);
+  transform: translate3d(0, 22px, 0);
   transition:
-    opacity 0.8s cubic-bezier(0.2, 0.7, 0.2, 1),
-    transform 0.8s cubic-bezier(0.2, 0.7, 0.2, 1);
+    opacity 0.9s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.9s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .reveal.visible {
   opacity: 1;
-  transform: translateY(0);
+  transform: translate3d(0, 0, 0);
 }
 
 /* If observers never ran (JS error / unsupported), never leave the page blank. */
@@ -317,6 +342,41 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .reveal {
     transition-duration: 0.01ms;
+  }
+}
+
+/* ===== SCROLL-LINKED MOTION (compositor only) ===== */
+
+@supports (animation-timeline: view()) {
+  .scroll-drift {
+    animation: drift-up linear both;
+    animation-timeline: view();
+    animation-range: entry 0% exit 100%;
+  }
+
+  .scroll-drift-x {
+    animation: drift-x linear both;
+    animation-timeline: view();
+    animation-range: entry 0% cover 55%;
+  }
+
+  .scroll-line {
+    transform-origin: left;
+    animation: line-draw linear both;
+    animation-timeline: view();
+    animation-range: entry 20% cover 40%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .scroll-drift,
+  .scroll-drift-x,
+  .scroll-line {
+    animation: none !important;
   }
 }
 

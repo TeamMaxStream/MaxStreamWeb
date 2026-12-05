@@ -16,6 +16,7 @@ import {
 import Link from "next/link";
 import ThemeToggle from "@/components/theme-toggle";
 import TiltCard from "@/components/tilt-card";
+import ScrollProgress from "@/components/scroll-progress";
 import type { HealthData, HealthProvider } from "@/lib/health";
 
 const REFRESH_SECONDS = 300;
@@ -179,7 +180,8 @@ export default function StatusContent({
 
   return (
     <div className="noise-overlay relative min-h-screen overflow-x-hidden">
-      <header className="sticky top-0 z-40 border-b border-[var(--hair)] bg-background/75 backdrop-blur-xl">
+      <ScrollProgress />
+      <header className="sticky top-0 z-40 border-b border-[var(--hair)] bg-background/95">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
           <div className="flex items-center gap-3">
             <Link
@@ -652,6 +654,7 @@ function ProviderSkeleton() {
 export function StatusSkeleton() {
   return (
     <div className="noise-overlay relative min-h-screen overflow-x-hidden">
+      <ScrollProgress />
       <header className="border-b border-[var(--hair)]">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
           <div className="flex items-center gap-3">

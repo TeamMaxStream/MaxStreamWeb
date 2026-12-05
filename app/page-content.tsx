@@ -30,6 +30,7 @@ import {
 import Link from "next/link";
 import ThemeToggle from "@/components/theme-toggle";
 import TiltCard from "@/components/tilt-card";
+import ScrollProgress from "@/components/scroll-progress";
 import type { RepoStats } from "@/lib/github";
 import { useRepoStats, formatCount } from "@/lib/use-repo-stats";
 
@@ -54,19 +55,22 @@ const NAV_LINKS = [
 // safety net: anything not revealed within a few seconds, or stuck below an
 // already-failed viewport, is shown regardless.
 let revealObserver: IntersectionObserver | null = null;
-const revealTimers = new WeakMap<Element, number>();
+const pendingReveal = new WeakMap<Element, number>();
 
 function revealNow(el: Element) {
-  const timer = revealTimers.get(el);
+  const timer = pendingReveal.get(el);
   if (timer !== undefined) window.clearTimeout(timer);
-  revealTimers.delete(el);
+  pendingReveal.delete(el);
   el.classList.add("visible");
   revealObserver?.unobserve(el);
 }
 
-function revealLater(el: Element, delay: number) {
-  if (revealTimers.has(el)) return;
-  revealTimers.set(el, window.setTimeout(() => revealNow(el), delay + 600));
+/** Stagger only once the element is actually near the viewport. */
+function queueReveal(el: Element) {
+  if (el.classList.contains("visible") || pendingReveal.has(el)) return;
+  const delay = Number((el as HTMLElement).dataset.revealDelay || 0);
+  if (!delay) return revealNow(el);
+  pendingReveal.set(el, window.setTimeout(() => revealNow(el), delay));
 }
 
 let revealScrollBound = false;
@@ -74,11 +78,23 @@ let revealScrollBound = false;
 function bindRevealFallbacks() {
   if (revealScrollBound) return;
   revealScrollBound = true;
+
+  // One measurement pass per frame at most: reading rects on every scroll
+  // event is what makes a reveal system feel scratchy.
+  let queued = false;
   const sweep = () => {
-    for (const el of document.querySelectorAll(".reveal:not(.visible)")) {
-      const rect = el.getBoundingClientRect();
-      if (rect.top < window.innerHeight * 1.2) revealNow(el);
-    }
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(() => {
+      queued = false;
+      const pending = document.querySelectorAll(".reveal:not(.visible)");
+      if (pending.length === 0) return;
+      for (const el of pending) {
+        if (el.getBoundingClientRect().top < window.innerHeight * 1.2) {
+          queueReveal(el);
+        }
+      }
+    });
   };
   window.addEventListener("scroll", sweep, { passive: true });
   window.addEventListener("resize", sweep);
@@ -95,7 +111,7 @@ function getRevealObserver() {
   revealObserver = new IntersectionObserver(
     (entries) => {
       for (const entry of entries) {
-        if (entry.isIntersecting) revealNow(entry.target);
+        if (entry.isIntersecting) queueReveal(entry.target);
       }
     },
     { threshold: 0.05, rootMargin: "0px 0px -40px 0px" },
@@ -120,17 +136,21 @@ function RevealDiv({
     if (!el) return;
     const observer = getRevealObserver();
     observer?.observe(el);
-    revealLater(el, delay);
-    const timer = revealTimers.get(el);
     return () => {
       observer?.unobserve(el);
+      const timer = pendingReveal.get(el);
       if (timer !== undefined) window.clearTimeout(timer);
-      revealTimers.delete(el);
+      pendingReveal.delete(el);
     };
   }, [delay]);
 
   return (
-    <div ref={ref} className={`reveal ${className}`} {...props}>
+    <div
+      ref={ref}
+      data-reveal-delay={delay || undefined}
+      className={`reveal ${className}`}
+      {...props}
+    >
       {children}
     </div>
   );
@@ -154,6 +174,7 @@ export default function Home({ stats }: { stats: RepoStats }) {
 
   return (
     <div className="noise-overlay flex min-h-screen flex-col">
+      <ScrollProgress />
       <Navbar
         onMenuToggle={() => setSidebarOpen((o) => !o)}
         onDownload={() => setDownloadOpen(true)}
@@ -210,7 +231,7 @@ function Navbar({
     <nav
       className={`sticky top-0 z-40 border-b transition-colors duration-300 ${
         scrolled
-          ? "border-[var(--hair)] bg-background/75 backdrop-blur-xl"
+          ? "border-[var(--hair)] bg-background/95"
           : "border-transparent bg-transparent"
       }`}
     >
@@ -289,7 +310,7 @@ function Sidebar({
   return (
     <aside
       aria-hidden={!open}
-      className={`fixed inset-y-0 left-0 z-40 flex w-72 flex-col border-r border-[var(--hair)] bg-background/95 backdrop-blur-2xl transition-transform duration-300 ease-out lg:hidden ${
+      className={`fixed inset-y-0 left-0 z-40 flex w-72 flex-col border-r border-[var(--hair)] bg-background transition-transform duration-300 ease-out lg:hidden ${
         open ? "translate-x-0" : "-translate-x-full"
       }`}
     >
@@ -371,10 +392,12 @@ function PhoneShot({
   src,
   alt,
   priority = false,
+  height = 1085,
 }: {
   src: string;
   alt: string;
   priority?: boolean;
+  height?: number;
 }) {
   return (
     <div className="relative rounded-[1.65rem] border border-white/10 bg-[#0b0c0e] p-1 shadow-[0_30px_80px_-30px_rgba(0,0,0,0.9)]">
@@ -383,7 +406,11 @@ function PhoneShot({
         <img
           src={src}
           alt={alt}
+          width={720}
+          height={height}
           loading={priority ? "eager" : "lazy"}
+          decoding="async"
+          fetchPriority={priority ? "high" : "auto"}
           className="block h-auto w-full object-cover"
         />
       </div>
@@ -395,7 +422,7 @@ function Hero({ stats, onDownload }: { stats: RepoStats; onDownload: () => void 
   return (
     <section className="relative overflow-hidden">
       <div className="pointer-events-none absolute inset-0 grid-lines opacity-70" />
-      <div className="absolute -top-32 left-1/2 h-[420px] w-[720px] -translate-x-1/2 rounded-full bg-[radial-gradient(ellipse_at_center,var(--glow),transparent_65%)] blur-2xl" />
+      <div className="pointer-events-none absolute -top-32 left-1/2 h-[420px] w-[720px] -translate-x-1/2 rounded-full bg-[radial-gradient(ellipse_at_center,var(--glow),transparent_65%)]" />
 
       <div className="relative mx-auto grid max-w-6xl items-center gap-14 px-4 pb-20 pt-14 sm:px-6 sm:pt-20 lg:grid-cols-[1.02fr_0.98fr] lg:gap-10 lg:pb-28 lg:pt-24">
         <div className="animate-fade-in-up">
@@ -460,19 +487,27 @@ function Hero({ stats, onDownload }: { stats: RepoStats; onDownload: () => void 
         </div>
 
         {/* Layered 3D screenshot stage */}
-        <div className="stage-3d relative mx-auto h-[420px] w-full max-w-[440px] sm:h-[480px] lg:h-[520px]">
-          <div className="absolute inset-0 rounded-full bg-[radial-gradient(circle_at_50%_45%,rgba(210,10,31,0.22),transparent_62%)] blur-2xl" />
+        <div className="stage-3d scroll-drift relative mx-auto h-[420px] w-full max-w-[440px] sm:h-[480px] lg:h-[520px]">
+          <div className="pointer-events-none absolute inset-0 rounded-full bg-[radial-gradient(circle_at_50%_45%,rgba(210,10,31,0.22),transparent_62%)]" />
           <div className="absolute left-1/2 top-1/2 h-[360px] w-[360px] -translate-x-1/2 -translate-y-1/2 rounded-full border border-[var(--hair)] animate-rotate-slow" />
           <div className="absolute left-1/2 top-1/2 h-[460px] w-[460px] -translate-x-1/2 -translate-y-1/2 rounded-full border border-dashed border-[var(--hair)]" />
 
           <div className="absolute left-0 top-24 w-[42%] rotate-[-8deg] opacity-70 sm:w-[190px]">
             <div className="animate-float-slow">
-              <PhoneShot src="/screenshots/Search_Screen1.jpg" alt="Search screen" />
+              <PhoneShot
+                src="/screenshots/Search_Screen1.jpg"
+                alt="Search screen"
+                height={1089}
+              />
             </div>
           </div>
           <div className="absolute right-0 top-14 w-[42%] rotate-[7deg] opacity-80 sm:w-[190px]">
             <div className="animate-float">
-              <PhoneShot src="/screenshots/Watchlist_Screen.jpg" alt="Watchlist screen" />
+              <PhoneShot
+                src="/screenshots/Watchlist_Screen.jpg"
+                alt="Watchlist screen"
+                height={1087}
+              />
             </div>
           </div>
           <div className="absolute left-1/2 top-6 w-[52%] -translate-x-1/2 sm:w-[236px]">
@@ -672,7 +707,7 @@ function SectionHead({
           }`}
         >
           <span className="font-mono text-[11px] text-brand">{index}</span>
-          <span className="h-px w-6 bg-[var(--hair-strong)]" />
+          <span className="scroll-line h-px w-6 bg-[var(--hair-strong)]" />
           <span className="kicker">{label}</span>
         </div>
         <h2 className="display mt-4 text-3xl sm:text-4xl lg:text-[2.9rem]">
@@ -739,12 +774,12 @@ function Features() {
 }
 
 const SCREENSHOTS = [
-  { src: "/screenshots/Home_Screen.jpg", alt: "Home screen" },
-  { src: "/screenshots/Login-Signup_Screen.jpg", alt: "Login & signup" },
-  { src: "/screenshots/Search_Screen1.jpg", alt: "Search" },
-  { src: "/screenshots/Search_Screen2.jpg", alt: "Search results" },
-  { src: "/screenshots/Watchlist_Screen.jpg", alt: "Watchlist" },
-  { src: "/screenshots/More_Screen.jpg", alt: "More" },
+  { src: "/screenshots/Home_Screen.jpg", alt: "Home screen", height: 1085 },
+  { src: "/screenshots/Login-Signup_Screen.jpg", alt: "Login & signup", height: 1117 },
+  { src: "/screenshots/Search_Screen1.jpg", alt: "Search", height: 1089 },
+  { src: "/screenshots/Search_Screen2.jpg", alt: "Search results", height: 1084 },
+  { src: "/screenshots/Watchlist_Screen.jpg", alt: "Watchlist", height: 1087 },
+  { src: "/screenshots/More_Screen.jpg", alt: "More", height: 1085 },
 ];
 
 function Screenshots() {
@@ -778,7 +813,7 @@ function Screenshots() {
             >
               <div className="group">
                 <div className="transition-transform duration-500 group-hover:-translate-y-1.5">
-                  <PhoneShot src={s.src} alt={s.alt} />
+                  <PhoneShot src={s.src} alt={s.alt} height={s.height} />
                 </div>
                 <div className="mt-3 flex items-center justify-between gap-2">
                   <p className="truncate text-xs text-muted transition-colors group-hover:text-foreground">
@@ -875,7 +910,7 @@ function DownloadSection({
         <RevealDiv>
           <div className="panel relative overflow-hidden rounded-2xl">
             <div className="pointer-events-none absolute inset-0 grid-lines opacity-50" />
-            <div className="pointer-events-none absolute -right-20 -top-24 h-64 w-64 rounded-full bg-brand/15 blur-[100px]" />
+            <div className="pointer-events-none absolute -right-20 -top-24 h-64 w-64 rounded-full bg-[radial-gradient(circle,rgba(210,10,31,0.18),transparent_70%)]" />
 
             <div className="relative grid gap-10 p-6 sm:p-10 lg:grid-cols-[1.1fr_0.9fr] lg:p-14">
               <div>
@@ -1259,7 +1294,7 @@ function Footer({ stats }: { stats: RepoStats }) {
         aria-hidden
         className="pointer-events-none select-none overflow-hidden px-4 sm:px-6"
       >
-        <p className="display -mb-4 text-[18vw] leading-none text-foreground/[0.035] sm:-mb-8">
+        <p className="display scroll-drift-x -mb-4 text-[18vw] leading-none text-foreground/[0.035] sm:-mb-8">
           MAXSTREAM
         </p>
       </div>
