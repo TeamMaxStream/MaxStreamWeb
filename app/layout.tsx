@@ -16,7 +16,7 @@ const geistMono = Geist_Mono({
 
 // Override with NEXT_PUBLIC_SITE_URL so social previews and canonicals use the
 // deployed domain instead of localhost.
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://maxstream.pages.dev";
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://www.maxstream.top";
 
 const title = "MaxStream — Stream Movies & Series";
 const description =
