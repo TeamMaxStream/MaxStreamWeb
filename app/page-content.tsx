@@ -34,6 +34,7 @@ import ScrollProgress from "@/components/scroll-progress";
 import type { RepoStats } from "@/lib/github";
 import { useRepoStats, formatCount } from "@/lib/use-repo-stats";
 
+const WATCH_URL = "https://watch.maxstream.top";
 const GITHUB_REPO = "https://github.com/TeamMaxStream/MaxStream";
 const RELEASES_URL = `${GITHUB_REPO}/releases`;
 const LATEST_RELEASE = `${RELEASES_URL}/latest/download`;
@@ -271,6 +272,15 @@ function Navbar({
               {l.label}
             </a>
           ))}
+          <a
+            href={WATCH_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm text-muted transition-colors hover:bg-[var(--hair)] hover:text-foreground"
+          >
+            <Globe className="h-3.5 w-3.5" />
+            Watch Online
+          </a>
           <Link
             href="/status"
             className="ml-1 inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm text-muted transition-colors hover:bg-[var(--hair)] hover:text-foreground"
@@ -345,6 +355,14 @@ function Sidebar({
 
         <p className="kicker mt-6 px-3 py-2">Resources</p>
         <div className="space-y-0.5">
+          <a
+            href={WATCH_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-muted transition-colors hover:bg-[var(--hair)] hover:text-foreground"
+          >
+            <Globe className="h-4 w-4" /> Watch Online
+          </a>
           <a
             href={GITHUB_REPO}
             target="_blank"
@@ -444,7 +462,8 @@ function Hero({ stats, onDownload }: { stats: RepoStats; onDownload: () => void 
 
           <p className="mt-6 max-w-md text-[15px] leading-relaxed text-muted sm:text-base">
             Stream movies and series on Android, Android TV, and Windows. Sign
-            in once and your watchlist, history, and progress follow you.
+            in once and your watchlist, history, and progress follow you. You
+            can also watch in your browser at watch.maxstream.top.
           </p>
 
           <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -456,6 +475,15 @@ function Hero({ stats, onDownload }: { stats: RepoStats; onDownload: () => void 
               Download MaxStream
               <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
             </button>
+            <a
+              href={WATCH_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center justify-center gap-2 rounded-lg border border-[var(--hair-strong)] px-5 py-3 text-sm font-medium text-muted transition-colors hover:border-foreground/30 hover:text-foreground"
+            >
+              <Globe className="h-4 w-4" />
+              Watch Online
+            </a>
             <a
               href={GITHUB_REPO}
               target="_blank"
@@ -1228,6 +1256,14 @@ function Footer({ stats }: { stats: RepoStats }) {
           <div>
             <h4 className="kicker">Resources</h4>
             <div className="mt-4 space-y-2.5">
+              <a
+                href={WATCH_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="block text-[13px] text-muted transition-colors hover:text-foreground"
+              >
+                Watch online
+              </a>
               <a
                 href={GITHUB_REPO}
                 target="_blank"
