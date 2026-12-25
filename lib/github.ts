@@ -3,7 +3,7 @@
 const GITHUB_API = "https://api.github.com/repos/TeamMaxStream/MaxStream";
 
 /** Used only when GitHub is unreachable and no previous snapshot exists. */
-export const APP_VERSION = "1.8.0";
+export const APP_VERSION = "1.9.0";
 const CACHE_SECONDS = 3600;
 
 export const DOWNLOADS = {
