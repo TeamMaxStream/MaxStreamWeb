@@ -4,7 +4,7 @@ const GITHUB_API = "https://api.github.com/repos/TeamMaxStream/MaxStream";
 
 /** Used only when GitHub is unreachable and no previous snapshot exists. */
 export const APP_VERSION = "1.9.0";
-const CACHE_SECONDS = 3600;
+const CACHE_SECONDS = 300;
 
 export const DOWNLOADS = {
   arm64: "maxstream-arm64-v8a.apk",
@@ -66,7 +66,11 @@ function headers() {
 async function getJson<T>(path: string): Promise<T> {
   // Cacheable so the home page can be prerendered/ISR'd: a visitor never waits
   // on the GitHub API, and the data cache serves the same lookup to everyone.
-  const res = await fetch(`${GITHUB_API}${path}`, {
+  // Include the deployment SHA so a fresh deploy never reuses a stale data
+  // cache entry from an older build.
+  const deploy = process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 12) ?? "local";
+  const sep = path.includes("?") ? "&" : "?";
+  const res = await fetch(`${GITHUB_API}${path}${sep}deploy=${deploy}`, {
     headers: headers(),
     next: { revalidate: CACHE_SECONDS },
     signal: AbortSignal.timeout(8000),
